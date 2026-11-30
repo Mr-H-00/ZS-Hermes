@@ -55,9 +55,6 @@ class BumpVersionScriptTests(unittest.TestCase):
             "docs/advanced/deployment.md": (
                 "从 v0.7.1 升级到当前 `v0.7.2.beta1`。\n当前候选为 `0.7.2.beta1`。\ngit checkout v0.7.2.beta1\n"
             ),
-            "docs/.vitepress/theme/components/ZSHome.vue": (
-                "获取 0.7.2.beta1 候选源码\ngit clone --branch v0.7.2.beta1 --depth 1 https://github.com/Mr-H-00/ZS-Hermes.git\n"
-            ),
             "docs/develop-guides/releases/0.7.2.md": "当前候选版本为 `0.7.2.beta1`。\n",
             "docs/develop-guides/changelog.md": "当前候选为 `0.7.2.beta1`。\n\n## v0.7.2.beta1 (历史记录)\n",
         }
@@ -72,13 +69,14 @@ class BumpVersionScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             script = self._create_fixture(root)
-            subprocess.run(
+            result = subprocess.run(
                 ["bash", str(script), "0.7.2.beta2"],
                 input="y\n",
                 text=True,
                 check=True,
                 capture_output=True,
             )
+            self.assertEqual(result.stderr, "")
 
             current_paths = [
                 ".env.template",
@@ -94,7 +92,6 @@ class BumpVersionScriptTests(unittest.TestCase):
                 "README.en.md",
                 "docs/intro/quick-start.md",
                 "docs/advanced/deployment.md",
-                "docs/.vitepress/theme/components/ZSHome.vue",
                 "docs/develop-guides/releases/0.7.2.md",
             ]
             for relative_path in current_paths:
@@ -141,7 +138,6 @@ class BumpVersionScriptTests(unittest.TestCase):
                 "docs/intro/quick-start.md",
                 "docs/advanced/deployment.md",
                 "docs/advanced/container-sandbox.md",
-                "docs/.vitepress/theme/components/ZSHome.vue",
                 "docs/develop-guides/releases/0.7.2.md",
                 "docs/develop-guides/changelog.md",
             ):

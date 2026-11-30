@@ -82,5 +82,3 @@ docs/vibe
 /ZS-0.7.3/
 docker/cloudflared/*
 !docker/cloudflared/config.example.yml
-docs/.vitepress/cache/
-docs/.vitepress/.temp/

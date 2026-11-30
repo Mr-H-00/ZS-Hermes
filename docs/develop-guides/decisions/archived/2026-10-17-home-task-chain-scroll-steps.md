@@ -1,8 +1,8 @@
 # 首页任务链展示改为滚动驱动
 
-状态：implemented
+状态：archived
 类型：feature
-Owner：docs/.vitepress/theme/components/ZSHome.vue
+Owner：docs/develop-guides/decisions/implemented/2026-11-30-remove-yuxi-docs-site.md
 
 ## 问题
 
@@ -20,10 +20,10 @@ Owner：docs/.vitepress/theme/components/ZSHome.vue
 - 滚动：`observeScenePanels()` 在 `onMounted` 建立 `IntersectionObserver`，`rootMargin: -42% 0px -42% 0px` 把视口收成中部 42%–58% 的判定带。面板进入判定带时接管 `activeScene`；当前步骤离开判定带后由带内索引最小者接管，否则两块面板同时在带内（725px 高视口下约 53px，随视口高度增大）时，高亮会滞留在已经离开判定带的那一块。`onBeforeUnmount` 断开观察器。`activeScene` 只由观察器写入。
 - 点击：`scrollToScene(index)` 只用 `scrollIntoView({ block: 'center' })` 把面板滚到视口中央，不直接改写 `activeScene`；`prefers-reduced-motion` 命中时改用 `auto`，不做平滑动画。
 - 样式：`.yx-tour__steps` 桌面端 `position: sticky`，顶距 `calc(var(--vp-nav-height, 64px) + 40px)`；`.yx-screen` 高度 `min(76vh, 660px)`，非当前面板 `opacity: .55` 与 `scale(.98)`，当前面板恢复原状；≤900px 取消固定、面板恢复原尺寸并取消弱化。面板标题按外框内边距缩进，与截图左边对齐；视口高度 ≤660px 时步骤内边距与间距收紧为 8px/4px；深色模式下 `.yx-screen__backdrop` 描边改用 `--yx-line`。
-- 语义：段落不再声明 `tablist`/`tab`/`tabpanel`，四个步骤与四个面板同时可见，步骤按钮用 `aria-current="step"` 标注当前项，按钮逐个可 Tab 聚焦，不再使用 roving tabindex 与方向键处理。面板是 `figure`，标题由可见的 `figcaption` 呈现，figure 不设可访问名：指向步骤按钮的 `aria-labelledby` 会把按钮里的描述文案带成面板名，与图上可见文字不一致。本决定取代[首页品牌刷新](../archived/0.7.3/01-engineering-trust-and-docs/2026-09-04-docs-home-brand-refresh.md)中产品截图的水平 tablist 约定与 `aria-selected` 验证项。
+- 语义：段落不再声明 `tablist`/`tab`/`tabpanel`，四个步骤与四个面板同时可见，步骤按钮用 `aria-current="step"` 标注当前项，按钮逐个可 Tab 聚焦，不再使用 roving tabindex 与方向键处理。面板是 `figure`，标题由可见的 `figcaption` 呈现，figure 不设可访问名：指向步骤按钮的 `aria-labelledby` 会把按钮里的描述文案带成面板名，与图上可见文字不一致。本决定取代[首页品牌刷新](0.7.3/01-engineering-trust-and-docs/2026-09-04-docs-home-brand-refresh.md)中产品截图的水平 tablist 约定与 `aria-selected` 验证项。
 - 失败边界：段落依赖 `IntersectionObserver`，同组件的 `v-reveal` 也依赖它，不可用时不做兼容分支；图片沿用原生 `loading="lazy"`。
 
-这是复用现有 `v-reveal` 与既有视觉语言的局部交互改造，没有新增依赖、持久状态或配置项，也没有待裁决的架构方案，直接记录为 implemented。
+此交互随文档站退役。见[移除 Yuxi 文档站](../implemented/2026-11-30-remove-yuxi-docs-site.md)。
 
 ## 替代方案
 

@@ -15,9 +15,6 @@ on:
       - "frontend/package.json"
       - "frontend/pnpm-lock.yaml"
       - "frontend/pnpm-workspace.yaml"
-      - "docs/package.json"
-      - "docs/pnpm-lock.yaml"
-      - "docs/pnpm-workspace.yaml"
       - "scripts/ci/dependency-audit-fixtures/**"
   workflow_dispatch:
 
@@ -67,8 +64,6 @@ jobs:
       matrix:
         include:
           - project: frontend
-            package-manager: pnpm
-          - project: docs
             package-manager: pnpm
           - project: packages/zs-cli
             package-manager: npm

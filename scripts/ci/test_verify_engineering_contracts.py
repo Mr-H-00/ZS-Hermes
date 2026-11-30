@@ -85,7 +85,6 @@ Owner 与 gate 必须在同一变更中保持一致。
             ],
             "real-provider-probe.yml": ["pytest test/e2e/test_real_provider_e2e.py"],
             "ruff.yml": [],
-            "docs-check.yml": [],
             "dependency-audit.yml": [],
         }
         for name, commands in entries.items():
@@ -106,7 +105,6 @@ Owner 与 gate 必须在同一变更中保持一致。
             "frontend": "frontend.yml",
             "service": "service-integration.yml",
             "system": "system-tests.yml",
-            "docs": "docs-check.yml",
             "dependencies": "dependency-audit.yml",
         }
         caller = "on:\n  pull_request:\njobs:\n  changes:\n    steps:\n      - run: python3 scripts/ci/gate.py select\n"
@@ -115,7 +113,7 @@ Owner 与 gate 必须在同一变更中保持一致。
             if job != "trust":
                 caller += f"    needs: changes\n    if: ${{{{ fromJSON(needs.changes.outputs.selected).{job} }}}}\n"
             caller += f"    uses: ./.github/workflows/{workflow}\n"
-        caller += "  required:\n    name: CI required\n    if: always()\n    needs: [changes, trust, backend, ruff, frontend, service, system, docs, dependencies]\n    steps:\n      - run: python3 scripts/ci/gate.py check\n        env:\n          NEEDS_JSON: ${{ toJSON(needs) }}\n"
+        caller += "  required:\n    name: CI required\n    if: always()\n    needs: [changes, trust, backend, ruff, frontend, service, system, dependencies]\n    steps:\n      - run: python3 scripts/ci/gate.py check\n        env:\n          NEEDS_JSON: ${{ toJSON(needs) }}\n"
         self._write(".github/workflows/ci.yml", caller)
 
     def _write_valid_agents_files(self) -> None:

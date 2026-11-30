@@ -10,7 +10,7 @@ Owner：.github/workflows/system-tests.yml
 
 ## 决策
 
-`.github/workflows` 中的发布门禁监听 `v[0-9]*` tag，覆盖工程契约、后端、前端、运行链路、依赖审计和文档构建；分支继续使用原有路径过滤。文档部署保留 main 分支限制。Ruff workflow 从后端锁文件读取工具版本并通过官方 PyPI 独立安装，检查 lint、格式和导入顺序。
+`.github/workflows` 中的发布门禁监听 `v[0-9]*` tag，覆盖工程契约、后端、前端、运行链路和依赖审计。分支继续使用原有路径过滤。Ruff workflow 从后端锁文件读取工具版本并通过官方 PyPI 独立安装，检查 lint、格式和导入顺序。站点构建和部署已按[文档站退役决定](2026-11-30-remove-yuxi-docs-site.md)移除。
 
 运行链路 workflow 为 Run 结果归属、API Key 和 Skill 授权测试显式传入 CI 初始化的账号。工程契约 verifier 同步要求这些命令携带认证变量；恢复缺少账号的命令会使 gate 失败。
 

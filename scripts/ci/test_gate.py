@@ -17,7 +17,8 @@ class CIGateTests(unittest.TestCase):
     def test_domain_selection(self):
         """各域改动保留完整相关检查，依赖和未知范围扩大验证。"""
         cases = [
-            (["docs/intro/index.md"], {"trust", "docs"}),
+            (["docs/intro/quick-start.md"], {"trust"}),
+            (["README.md"], {"trust"}),
             (["frontend/src/pages/Workspace.vue"], {"trust", "frontend"}),
             (
                 ["backend/zs/modules/agents/runtime.py"],
@@ -33,8 +34,8 @@ class CIGateTests(unittest.TestCase):
                 {"trust", "backend", "ruff", "service", "system", "dependencies"},
             ),
             (
-                ["docs/package.json", "frontend/src/index.js"],
-                {"trust", "docs", "frontend", "dependencies"},
+                ["docs/intro/quick-start.md", "frontend/src/index.js"],
+                {"trust", "frontend"},
             ),
         ]
         for paths, expected in cases:
@@ -58,7 +59,7 @@ class CIGateTests(unittest.TestCase):
 
     def test_required_result_rejects_failures_and_missing_evidence(self):
         """真实调度结果必须与已成功产生的选择匹配。"""
-        selected = select_checks(["docs/intro/index.md"])
+        selected = select_checks(["frontend/src/index.js"])
         needs = {
             key: {"result": "success" if enabled else "skipped"}
             for key, enabled in selected.items()
@@ -68,7 +69,7 @@ class CIGateTests(unittest.TestCase):
             "outputs": {"selected": json.dumps(selected)},
         }
         self.assertEqual(check_results(needs), [])
-        for name in ("trust", "docs", "changes"):
+        for name in ("trust", "frontend", "changes"):
             for status in ("failure", "cancelled", "skipped", ""):
                 with self.subTest(name=name, status=status):
                     broken = copy.deepcopy(needs)
@@ -88,7 +89,7 @@ class CIGateTests(unittest.TestCase):
             "null",
             "[]",
             "{}",
-            json.dumps(selected | {"docs": "true"}),
+            json.dumps(selected | {"frontend": "true"}),
             json.dumps(selected | {"trust": False}),
         ):
             with self.subTest(output=output):
@@ -166,7 +167,7 @@ class CIGateTests(unittest.TestCase):
             selected = json.loads(output.read_text().split("=", 1)[1])
             self.assertTrue(selected["backend"])
             self.assertTrue(selected["system"])
-            self.assertTrue(selected["docs"])
+            self.assertTrue(selected["trust"])
             for mode, data, code in (
                 ("check-jobs", {"test": {"result": "cancelled"}}, 1),
                 ("check-jobs", {"test": {"result": "skipped"}}, 1),

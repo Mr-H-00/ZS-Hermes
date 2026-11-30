@@ -14,7 +14,6 @@ CHECKS = (
     "frontend",
     "service",
     "system",
-    "docs",
     "dependencies",
 )
 
@@ -34,13 +33,14 @@ def select_checks(paths: list[str]) -> dict[str, bool]:
                 selected["system"] = True
         elif path.startswith("frontend/"):
             selected["frontend"] = True
-        elif path.startswith("docs/") or (
-            "/" not in path
-            and path.endswith(".md")
-            and path not in {"AGENTS.md", "ARCHITECTURE.md"}
+        elif not (
+            path.startswith("docs/")
+            or (
+                "/" not in path
+                and path.endswith(".md")
+                and path not in {"AGENTS.md", "ARCHITECTURE.md"}
+            )
         ):
-            selected["docs"] = True
-        else:
             return dict.fromkeys(CHECKS, True)
 
         if Path(path).name in {

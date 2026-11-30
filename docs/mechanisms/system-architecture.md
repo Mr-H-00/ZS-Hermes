@@ -44,4 +44,4 @@ Knowledge 拥有文件原件、Markdown 指针、文件代次、分块与检索�
 
 ## 观察与验证
 
-`/api/system/health` 证明进程存活，`/api/system/ready` 证明接流量的基础条件。作业成功、HTTP 200 或日志本身不能证明产物正确；应回读持久状态、Markdown、分块、向量或文件。文档构建只证明页面可处理，真实数据库、worker、SSE、模型和外部 WPS 验收仍需风险相称的链路测试。
+`/api/system/health` 证明进程存活，`/api/system/ready` 证明接流量的基础条件。作业成功、HTTP 200 或日志本身不能证明产物正确；应回读持久状态、Markdown、分块、向量或文件。数据库、worker、SSE、模型和外部 WPS 验收需要风险相称的链路测试。

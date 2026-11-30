@@ -14,7 +14,7 @@ Owner：docs/develop-guides/spec-loop.md
 
 ### 实现方案
 
-根 [AGENTS.md](https://github.com/xerrors/Yuxi/blob/main/AGENTS.md#任务与决策) 拥有设计规则的触发入口；[Spec Loop](../../spec-loop.md#接口复用与语义边界) 的权威重建阶段拥有完整的接口边界检查，独立 Review 阶段引用该检查。[测试规范](../../testing-guidelines.md#跨入口与恢复的契约验证) 拥有跨入口与恢复场景的选例方法。[贡献指南](../../contributing.md#_5-提交前-review)的 Review 入口链接同一检查，避免人类贡献者遗漏。各子树指令、架构地图和工程信任系统保留现有职责，不复制完整规则。
+根 [AGENTS.md](https://github.com/xerrors/Yuxi/blob/main/AGENTS.md#任务与决策) 拥有设计规则的触发入口；[Spec Loop](../../spec-loop.md#接口复用与语义边界) 的权威重建阶段拥有完整的接口边界检查，独立 Review 阶段引用该检查。[测试规范](../../testing-guidelines.md#跨入口与恢复的契约验证) 拥有跨入口与恢复场景的选例方法。[贡献指南](../../contributing.md#5-提交前-review)的 Review 入口链接同一检查，避免人类贡献者遗漏。各子树指令、架构地图和工程信任系统保留现有职责，不复制完整规则。
 
 检查围绕当前接口和真实消费者展开：先写事实 Owner 与承诺，再区分展示、工具协议和执行差异，沿真实注册、调用及恢复路径核对。调用者策略在已有适配或投影处完成；共同约束仍由共同能力维护，显式适配不要求为每个入口新建一层。
 

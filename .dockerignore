@@ -32,9 +32,6 @@ backend/.venv/
 # 忽略 node_modules 文件夹（前端项目）
 frontend/node_modules/
 frontend/dist/
-docs/node_modules/
-docs/.vitepress/cache/
-docs/.vitepress/dist/
 
 # 忽略 Docker 运行时数据卷
 docker/volumes/

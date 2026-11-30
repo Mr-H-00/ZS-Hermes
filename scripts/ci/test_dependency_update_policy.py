@@ -23,7 +23,6 @@ def verify_policy(root: Path) -> list[str]:
         ("uv", "/backend", "/backend"),
         ("npm", "/packages/zs-cli", "/packages/zs-cli"),
         ("npm", "/frontend", "/frontend"),
-        ("npm", "/docs", "/docs"),
         ("docker", None, "docker"),
         ("docker-compose", None, "docker-compose"),
         ("github-actions", None, "GitHub Actions"),
@@ -52,9 +51,6 @@ def verify_policy(root: Path) -> list[str]:
         '"frontend/package.json"',
         '"frontend/pnpm-lock.yaml"',
         '"frontend/pnpm-workspace.yaml"',
-        '"docs/package.json"',
-        '"docs/pnpm-lock.yaml"',
-        '"docs/pnpm-workspace.yaml"',
         '"scripts/ci/dependency-audit-fixtures/**"',
     )
     push_paths = workflow.split("  push:\n", 1)[-1].split(

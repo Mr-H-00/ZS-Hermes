@@ -96,7 +96,7 @@ Yuxi 采用 [Diátaxis](https://diataxis.fr/) 的四类文档思路。现有目�
 
 源码、Schema、Compose、测试和数据约束拥有可执行事实；文档负责把事实讲给读者听。发现冲突时先修正事实 Owner 或明确条件，不能挑选更顺手的说法。
 
-每个重要事实只在一个页面完整说明。其他页面保留完成当前任务所需的一句话，并链接 Owner。站内页面使用相对 Markdown 链接；仓库外的公开源码使用项目 GitHub `blob/main` 链接。不要写本地绝对路径、易漂移的行号、临时分支 URL 或只列文件名的源码清单。
+每个重要事实只在一个页面完整说明。其他页面保留完成当前任务所需的一句话，并链接 Owner。仓库内页面使用相对 Markdown 链接。其他仓库的公开源码使用 GitHub `blob/main` 链接。不要写本地绝对路径、易漂移的行号、临时分支 URL 或只列文件名的源码清单。
 
 当前说明使用现在时。历史原因、取舍和代价写入 decision；事故影响、时间线和因果链写入 postmortem；已完成变更写入 changelog，未完成方向写入 roadmap。不要在当前页面混入“这次修改”“以前版本”或 Review 过程。
 
@@ -123,7 +123,7 @@ Yuxi 采用 [Diátaxis](https://diataxis.fr/) 的四类文档思路。现有目�
 4. 先列出每节唯一要回答的问题，再按“概念 → 关系 → 状态/Owner → 权限/失败 → 源码定位”展开；教程按完成任务的顺序展开。
 5. 一次只写或审阅一个 Section。每节完成后检查事实、链接、术语和重复，再继续下一节。
 6. 先更新事实 Owner，再同步导航、索引和引用页。移动或拆分页面时在同一变更中修复所有入站链接。
-7. 先跑最小相关检查，再运行文档构建、工程契约检查和 `git diff --check`。交付前由不继承开发上下文的 Reviewer 对照源码、完整 diff、测试和未验证范围审阅。
+7. 先跑最小相关检查，再检查相对链接并运行工程契约检查和 `git diff --check`。交付前由不继承开发上下文的 Reviewer 对照源码、完整 diff、测试和未验证范围审阅。
 
 ## 提交前检查
 
@@ -133,7 +133,7 @@ Yuxi 采用 [Diátaxis](https://diataxis.fr/) 的四类文档思路。现有目�
 - 教程步骤有可观察结果；参考字段有条件、默认值、限制和生效时机；机制页有 Owner 和验证入口。
 - 文字直接、自然，没有空泛宣传、硬译术语、段落墙、PR 叙事或推理流水账。
 - 示例没有 secret、真实账号、用户数据、本地绝对路径或不可公开的内部地址。
-- 相对链接、标题、代码块、表格和 Mermaid 图可以由 VitePress 构建。
+- 相对链接的目标存在，标题锚点、代码块、表格和 Mermaid 图可在 GitHub Markdown 中阅读。
 - 新页面已加入正确导航；页面移动或拆分后没有遗留入站链接。
 - 交付说明如实记录实际运行的命令、结果、未执行项和剩余风险。
 
@@ -142,7 +142,6 @@ Yuxi 采用 [Diátaxis](https://diataxis.fr/) 的四类文档思路。现有目�
 ```bash
 python3 scripts/ci/verify_engineering_contracts.py
 python3 -m unittest scripts.ci.test_verify_engineering_contracts
-cd docs && pnpm run build
 git diff --check
 ```
 

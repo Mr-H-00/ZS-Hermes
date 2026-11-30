@@ -16,7 +16,7 @@ Owner：backend/uv.lock
 
 已下载包的 metadata 确认 Docling Core 2.101.1 要求 `Pillow<13`，2.104.0 放宽至 `<14` 且要求 `doclang>=0.8,<0.9`，因此 Pillow 安全版本带动这两项兼容更新。checkpoint-postgres 的实际运行版本为 3.1.2 → 3.1.3，manifest 的下限由 2 提升至 3.1.3 不表示本次锁文件跨主版本。
 
-前端 manifest 与锁文件将 markdown-it 更新至 15.0.3、Vite 更新至 8.2.4。文档沿用 `pnpm-workspace.yaml` 的 `vitepress>vite` 定向覆盖，将 7.3.6 更新至 7.3.7，保留 VitePress 1.6.4 与既有插件。这些补丁修复 [Markdown 多行引用拒绝服务](https://github.com/advisories/GHSA-gfr2-rv44-r23c)与 [Vite/launch-editor 的 Windows 检查绕过](https://github.com/advisories/GHSA-587h-7wmj-h5pm)。
+前端 manifest 与锁文件将 markdown-it 更新至 15.0.3、Vite 更新至 8.2.4。这些补丁修复 [Markdown 多行引用拒绝服务](https://github.com/advisories/GHSA-gfr2-rv44-r23c)与 [Vite/launch-editor 的 Windows 检查绕过](https://github.com/advisories/GHSA-587h-7wmj-h5pm)。当时的文档工作区使用定向覆盖将 Vite 7.3.6 更新至 7.3.7，该工作区随[文档站退役](2026-11-30-remove-yuxi-docs-site.md)删除。
 
 ## 替代方案
 

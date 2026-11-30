@@ -12,7 +12,7 @@ Owner：.github/workflows/trust.yml
 
 ### 实现方案
 
-六个质量工作流的 push 覆盖 main 与 `develop/**`；Ruff 和文档工作流的 PR 目标同样覆盖开发分支，其余 PR 保持现有范围。保留路径过滤、版本 tag、手动入口、job 和权限；文档站仅 main 部署，CLI 仍独立手动发布。开发分支通配规则替代[beta1 准备记录](2026-10-16-080-beta-release-preparation.md)中的单一开发分支规则，手动入口沿用既有决定。
+质量工作流的 push 覆盖 main 与 `develop/**`，保留路径过滤、版本 tag 和手动入口。CLI 独立手动发布。开发分支通配规则替代[beta1 准备记录](2026-10-16-080-beta-release-preparation.md)中的单一开发分支规则。PR 覆盖范围由[PR 汇总门禁](2026-10-29-ci-required-gate-and-test-evidence.md)维护，站点发布已按[文档站退役决定](2026-11-30-remove-yuxi-docs-site.md)移除。
 
 版本脚本同步应用、Compose、锁文件和当前候选说明至 `0.8.0.beta2`，Python 锁文件使用规范化版本。历史发布与验收记录保留原值，CLI 版本独立。当前文档整理随分支交付，无关生产升级提案保持原状。
 

@@ -71,7 +71,6 @@ audit-dependencies:
 	cd backend && uv audit --locked --no-dev
 	cd packages/zs-cli && npm audit --audit-level=high --omit=dev
 	cd frontend && pnpm audit --audit-level=high --prod
-	cd docs && pnpm audit --audit-level=high --prod
 	@if uv audit --script scripts/ci/dependency-audit-fixtures/vulnerable.py > /tmp/zs-python-audit-negative.log 2>&1; then echo "Expected the vulnerable Python fixture to fail"; exit 1; fi
 	grep -q "aiohttp 3.14.1 has" /tmp/zs-python-audit-negative.log
 	grep -q "GHSA-cq5v-8q36-5273" /tmp/zs-python-audit-negative.log

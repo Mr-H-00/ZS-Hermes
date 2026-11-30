@@ -29,19 +29,18 @@
 - 使用直接、具体、可验证的现在时，写明执行者、条件、时序、结果、失败和后果；无法核实时明确条件与 `Not run` 范围。
 - 不写“以前/现在/这次修改”、PR 过程、Review 对话、实现步骤或推理流水账；原因写入 decision，事故时间线写入 postmortem。
 - 不手写易漂移的完整文件、API、测试或配置清单；保留稳定分类并链接源码、schema、Compose 或生成 Owner。
-- 站内页面使用相对 Markdown 链接；站点外公开源码使用 GitHub `blob/main` 链接。示例只使用占位凭据、保留域名或假 ID，禁止写入 `.env`、Token、真实账号、用户数据或本地绝对路径。
+- 仓库内页面使用相对 Markdown 链接。其他仓库的公开源码使用 GitHub `blob/main` 链接。示例只使用占位凭据、保留域名或假 ID，禁止写入 `.env`、Token、真实账号、用户数据或本地绝对路径。
 - 决策记录遵循[生命周期与格式](develop-guides/decisions/README.md)；implemented 记录使用现在时，不保留提案 checklist。
 
 ## 导航、预算与验证
 
-- 新增正式页面时更新 `.vitepress/config.mts` 的正确父级和阅读顺序；内部 `AGENTS.md`、decision 与 postmortem 不因位于 `docs/` 就自动成为用户导航入口。
+- 新增正式页面时在对应的上级文档或专题索引添加链接，并核对阅读顺序。
 - `scripts/ci/verify_engineering_contracts.py` 的 AGENTS 字符预算是 standing-order guardrail。超限时先下沉示例、背景和专题解释，再压缩重复；确需提高预算时同步更新 decision 和 gate，不能静默删掉必要约束或关闭检查。
-- 修改配置、API、状态、权限或机制说明时检查相关测试；文档构建只证明 Markdown、导航和链接有效，不证明语义正确。Reviewer 必须逐页对照当前源码、配置和风险相称的 oracle。
-- 构建失败要修正文档、锚点或导航，不扩大 `ignoreDeadLinks` 掩盖问题。报告只写实际执行的命令、结果和未验证范围。
+- 检查修改过的相对链接与标题锚点。修改配置、API、状态、权限或机制说明时检查相关测试。Reviewer 必须逐页对照当前源码、配置和风险相称的 oracle。
+- 报告只写实际执行的命令、结果和未验证范围。
 
 ```bash
 python3 scripts/ci/verify_engineering_contracts.py
 python3 -m unittest scripts.ci.test_verify_engineering_contracts
-cd docs && pnpm run build
 git diff --check
 ```

@@ -35,17 +35,15 @@ class ReleaseWorkflowTests(unittest.TestCase):
             "service-integration",
             "dependency-audit",
             "codeql",
-            "deploy",
         ):
             events = re.split(r"\n(?=[\w-]+:)", workflows[name].split("\non:\n", 1)[1], maxsplit=1)[0]
             push = re.search(r"(?ms)^  push:\n(.*?)(?=^  [\w-]+:|\Z)", events).group(1)
             self.assertRegex(push, r"(?m)^    tags: \['v\[0-9\]\*'\]$", f"{name}: 缺少版本 tag 触发")
-            if name != "deploy":
-                self.assertRegex(
-                    push,
-                    r"(?m)^(?:    branches: \[main, 'develop/\*\*'\]|      - 'develop/\*\*')$",
-                    f"{name}: 缺少全部开发分支触发",
-                )
+            self.assertRegex(
+                push,
+                r"(?m)^(?:    branches: \[main, 'develop/\*\*'\]|      - 'develop/\*\*')$",
+                f"{name}: 缺少全部开发分支触发",
+            )
         cli_events = workflows["publish-zs-cli"].split("\non:\n", 1)[1].split("\n\n", 1)[0]
         self.assertEqual(
             re.findall(r"^  (\w+):", cli_events, re.MULTILINE),
@@ -120,7 +118,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
             "system-tests",
             "service-integration",
             "dependency-audit",
-            "deploy",
         ):
             with (
                 self.subTest(workflow=name),

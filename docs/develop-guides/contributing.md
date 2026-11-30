@@ -96,7 +96,7 @@ if not await repo.try_lock(turn_id):
 - API 封装放在 `frontend/src/apis`；
 - 图标优先使用 `@lucide/vue`；
 - 颜色优先使用 `base.css` 和 `base.dark.css` 的变量；
-- 浅色、暗色、loading、empty、error、focus 和响应式状态都要检查，适配与验收宽度遵循[设计规范的响应式范围](./design.md#_8-响应式行为)；
+- 浅色、暗色、loading、empty、error、focus 和响应式状态都要检查，适配与验收宽度遵循[设计规范的响应式范围](./design.md#8-响应式行为)；
 - UI 改动遵循[产品体验与界面设计规范](./design.md)。
 
 不要为单次需求引入新的依赖、样式体系或抽象。确需新增依赖时，在 PR 中说明用途、替代方案和许可证影响。
@@ -111,7 +111,7 @@ if not await repo.try_lock(turn_id):
 | API、权限或持久化 | 真实 HTTP integration |
 | Run、FIFO、SSE、沙盒、恢复或文件 | E2E，核对最终状态和产物 |
 | 前端交互 | lint、unit；重要行为再 build 和真实页面检查 |
-| 文档、导航或链接 | 相对链接检查、文档构建和 `git diff --check` |
+| 文档、导航或链接 | 相对链接检查、工程契约检查和 `git diff --check` |
 
 后端常用命令：
 
@@ -199,9 +199,9 @@ PR 正文按创建方式选择模板：
 维护者在发布前定稿版本号、changelog 和升级说明。功能更新以最近的正式 tag 为基线，例如 0.7.3 使用 `v0.7.2..HEAD`；候选版本之间的修复归并到对应功能，不单独替代完整发布说明。
 
 1. 在已审查的提交上创建候选 tag，例如 `v0.7.3-rc.1`，显式推送该 tag。需要对外试用时创建 GitHub Release 并标记 Pre-release。
-2. 在 Actions 核对该 tag 的工程契约、后端单测、Ruff、Web、运行链路、依赖审计和文档构建结果；tag 检查覆盖完整范围。真实 provider 与生产备份恢复演练按[测试规范](./testing-guidelines.md)和[升级指南](../advanced/deployment.md)补充，记录未验证范围。
+2. 在 Actions 核对该 tag 的工程契约、后端单测、Ruff、Web、运行链路和依赖审计结果。真实 provider 与生产备份恢复演练按[测试规范](./testing-guidelines.md)和[升级指南](../advanced/deployment.md)补充，记录未验证范围。
 3. 修复产生新提交时创建下一个候选 tag；已推送的候选 tag 保留原指向。
-4. 最终候选通过后，在同一提交新增正式 tag，并发布正式 Release。Release 正文保留相对上一正式版本的完整功能更新及升级注意事项。应用 tag 触发检查，文档站只在 main 分支推送时部署。
+4. 最终候选通过后，在同一提交新增正式 tag，并发布正式 Release。Release 正文保留相对上一正式版本的完整功能更新及升级注意事项。应用 tag 触发检查。
 
 CLI 使用 `packages/zs-cli/package.json` 中的独立 npm 版本。修改 CLI 后至少运行：
 
@@ -224,7 +224,7 @@ npm run pack:check
 - `agents/` 保持 Agent 扩展和操作方法；
 - `mechanisms/` 保持运行链路、状态、权限和失败语义；
 - 已发布变更写入 [changelog](./changelog.md)，未完成方向写入 [roadmap](./roadmap.md)，不要同时把同一事项写成完成和计划；
-- 新增页面或移动页面时同步更新 `.vitepress/config.mts` 和全部入站链接。
+- 新增页面或移动页面时同步更新对应的上级文档、索引和全部入站链接。
 
 文档使用直接、自然的现在时，写明执行者、条件、结果和失败后果。教程要有可观察验收，参考要有默认值和生效时机，机制页要链接源码和验证入口。完整规则见[文档编写与维护规范](./documentation-guidelines.md)。
 
@@ -233,7 +233,6 @@ npm run pack:check
 ```bash
 python3 scripts/ci/verify_engineering_contracts.py
 python3 -m unittest scripts.ci.test_verify_engineering_contracts
-cd docs && pnpm run build
 git diff --check
 ```
 

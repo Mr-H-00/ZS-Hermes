@@ -112,7 +112,6 @@ CI_WORKFLOWS = {
     "frontend": "frontend.yml",
     "service": "service-integration.yml",
     "system": "system-tests.yml",
-    "docs": "docs-check.yml",
     "dependencies": "dependency-audit.yml",
 }
 

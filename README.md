@@ -2,7 +2,7 @@
 
 **Yuxi = Cloud Agents + Knowledge RAG**，Yuxi 是一个可私有部署的多租户知识智能体平台。自定义智能体，权限可控，沉淀企业轨迹。它把知识库检索、知识图谱、LangGraph 多智能体编排、MCP/Skills、沙盒工具和权限管理放进同一个工作区。让每个用户都拥有一个云端 Codex。
 
-[项目主页](https://xerrors.github.io/Yuxi/) · [快速开始](https://xerrors.github.io/Yuxi/intro/quick-start) · [演示视频](https://www.bilibili.com/video/BV1erE26iEgv/) · [版本记录](https://github.com/xerrors/Yuxi/releases) · [English](README.en.md)
+[项目介绍](docs/intro/project-overview.md) · [快速开始](docs/intro/quick-start.md) · [演示视频](https://www.bilibili.com/video/BV1erE26iEgv/) · [版本记录](https://github.com/xerrors/Yuxi/releases) · [English](README.en.md)
 
 
 [![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=ffffff)](https://github.com/xerrors/Yuxi/blob/main/docker-compose.yml)
@@ -74,15 +74,15 @@ curl --fail http://localhost:5050/api/system/ready
 
 ## 文档导航
 
-- [项目介绍](https://xerrors.github.io/Yuxi/intro/project-overview)：了解能力、概念和系统边界。
-- [快速开始](https://xerrors.github.io/Yuxi/intro/quick-start)：选择沙盒并启动开发环境。
+- [项目介绍](docs/intro/project-overview.md)：了解能力、概念和系统边界。
+- [快速开始](docs/intro/quick-start.md)：选择沙盒并启动开发环境。
 - [命令行工具](docs/intro/cli.md)：登录实例、对话、发送附件和查询知识库。
 - [公开 Agent API 入门](docs/intro/agents-api-quickstart.md)：外部应用创建会话、提交消息和读取结果。
-- [模型配置](https://xerrors.github.io/Yuxi/intro/model-config)：接入聊天、嵌入和重排模型。
-- [知识库教程](https://xerrors.github.io/Yuxi/intro/knowledge-base)：创建知识库并验证检索。
-- [智能体开发](https://xerrors.github.io/Yuxi/agents/agents-config)：配置 Agent、工具和扩展。
-- [生产部署](https://xerrors.github.io/Yuxi/advanced/deployment)：部署、升级、备份和排障。
-- [版本变更记录](https://xerrors.github.io/Yuxi/develop-guides/changelog)：查看已发布变更。
+- [模型配置](docs/intro/model-config.md)：接入聊天、嵌入和重排模型。
+- [知识库教程](docs/intro/knowledge-base.md)：创建知识库并验证检索。
+- [智能体开发](docs/agents/agents-config.md)：配置 Agent、工具和扩展。
+- [生产部署](docs/advanced/deployment.md)：部署、升级、备份和排障。
+- [版本变更记录](docs/develop-guides/changelog.md)：查看已发布变更。
 
 ## 能力展示
 

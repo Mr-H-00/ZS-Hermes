@@ -28,7 +28,7 @@ Owner：scripts/bump-version.sh
 
 只读检查确认仓库规则 `Protect main from force push`（21189549）对 `refs/heads/main` 启用 non-fast-forward 与删除保护，当前没有 bypass actor；当前凭据为 ADMIN 也不等于已配置绕过。直接替换前需要单独处理该规则的允许范围；候选准备没有修改保护规则或 main。
 
-直接替换不需要处理合并预演中的 13 个冲突。文档发布页仍明确截至 `97e04174`，其中历史 Schema 说明不覆盖当前 knowledge v2；正式 release 前需补齐文档。main push 会部署文档站，切换准备需要考虑这一外部副作用。
+直接替换不需要处理合并预演中的 13 个冲突。文档发布页仍明确截至 `97e04174`，其中历史 Schema 说明不覆盖当前 knowledge v2；正式 release 前需补齐文档。当时的 main push 会部署文档站，切换准备包含该发布步骤。该工作流随[文档站退役](2026-11-30-remove-yuxi-docs-site.md)删除。
 
 ## 验证
 

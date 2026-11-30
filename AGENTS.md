@@ -58,7 +58,7 @@ docker compose exec api uv run --no-sync --group test pytest test/unit -m "not s
 | API / 权限 / 持久化 | 真实 HTTP integration | 跨 worker、队列或用户主链路时补 E2E |
 | Run / FIFO / SSE / 沙盒 / 恢复 | E2E，验证最终状态与产物 | 依赖外部可选服务时记录环境与未验证范围 |
 | 前端交互 | lint + unit（[frontend/AGENTS.md](frontend/AGENTS.md)） | 行为关键时补 build 与真实页面验证 |
-| 文档与导航 | 相对链接检查 + docs build | 公开行为变化时与代码验证一起执行 |
+| 文档与导航 | 相对链接检查 + 工程契约检查 | 公开行为变化时与代码验证一起执行 |
 
 完整命令由 [测试规范](docs/develop-guides/testing-guidelines.md) 维护。
 

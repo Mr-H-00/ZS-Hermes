@@ -54,11 +54,6 @@ jobs:
     if: ${{ fromJSON(needs.changes.outputs.selected).system }}
     uses: ./.github/workflows/system-tests.yml
 
-  docs:
-    needs: changes
-    if: ${{ fromJSON(needs.changes.outputs.selected).docs }}
-    uses: ./.github/workflows/docs-check.yml
-
   dependencies:
     needs: changes
     if: ${{ fromJSON(needs.changes.outputs.selected).dependencies }}
@@ -67,7 +62,7 @@ jobs:
   required:
     name: CI required
     if: always()
-    needs: [changes, trust, backend, ruff, frontend, service, system, docs, dependencies]
+    needs: [changes, trust, backend, ruff, frontend, service, system, dependencies]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

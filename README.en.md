@@ -10,7 +10,7 @@ Yuxi is a self-hosted, multi-tenant knowledge agent platform. It brings knowledg
 
 <a href="https://trendshift.io/repositories/24335" target="_blank"><img src="https://trendshift.io/api/badge/repositories/24335" alt="xerrors%2FYuxi | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[Project home](https://xerrors.github.io/Yuxi/) · [Quick start](https://xerrors.github.io/Yuxi/intro/quick-start) · [Demo video](https://www.bilibili.com/video/BV1erE26iEgv/) · [Releases](https://github.com/xerrors/Yuxi/releases) · [中文](README.md)
+[Project overview](docs/intro/project-overview.md) · [Quick start](docs/intro/quick-start.md) · [Demo video](https://www.bilibili.com/video/BV1erE26iEgv/) · [Releases](https://github.com/xerrors/Yuxi/releases) · [中文](README.md)
 
 ## What Yuxi Can Do
 
@@ -74,15 +74,15 @@ Once `status` is `ready`, open [http://localhost:5173](http://localhost:5173), i
 
 ## Documentation
 
-- [Project overview](https://xerrors.github.io/Yuxi/intro/project-overview): Capabilities, concepts, and system boundaries.
-- [Quick start](https://xerrors.github.io/Yuxi/intro/quick-start): Choose a sandbox and start a development environment.
+- [Project overview](docs/intro/project-overview.md): Capabilities, concepts, and system boundaries.
+- [Quick start](docs/intro/quick-start.md): Choose a sandbox and start a development environment.
 - [Command-line client](docs/intro/cli.md): Sign in, chat, send attachments, and query knowledge bases.
 - [Public Agent API quick start](docs/intro/agents-api-quickstart.md): Create sessions, submit messages, and read results from external applications.
-- [Model configuration](https://xerrors.github.io/Yuxi/intro/model-config): Connect chat, embedding, and rerank models.
-- [Knowledge base tutorial](https://xerrors.github.io/Yuxi/intro/knowledge-base): Create knowledge bases and verify retrieval.
-- [Agent development](https://xerrors.github.io/Yuxi/agents/agents-config): Configure agents, tools, and extensions.
-- [Production deployment](https://xerrors.github.io/Yuxi/advanced/deployment): Deployment, upgrades, backups, and troubleshooting.
-- [Changelog](https://xerrors.github.io/Yuxi/develop-guides/changelog): Published changes.
+- [Model configuration](docs/intro/model-config.md): Connect chat, embedding, and rerank models.
+- [Knowledge base tutorial](docs/intro/knowledge-base.md): Create knowledge bases and verify retrieval.
+- [Agent development](docs/agents/agents-config.md): Configure agents, tools, and extensions.
+- [Production deployment](docs/advanced/deployment.md): Deployment, upgrades, backups, and troubleshooting.
+- [Changelog](docs/develop-guides/changelog.md): Published changes.
 
 ## Feature Showcase
 
