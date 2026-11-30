@@ -157,7 +157,7 @@ async page => {
             return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
           })
           check(placeholderContrast >= 4.5, `输入提示对比不足 ${theme}: ${placeholderContrast}`)
-          const expected = theme === 'light' ? ['rgb(12, 56, 66)', 'rgb(242, 251, 250)'] : ['rgb(120, 229, 206)', 'rgb(12, 56, 66)']
+          const expected = theme === 'light' ? ['rgb(36, 85, 128)', 'rgb(255, 255, 255)'] : ['rgb(146, 189, 232)', 'rgb(24, 35, 54)']
           const buttonColors = await page.locator('.primary-button').evaluate(element => {
             const style = getComputedStyle(element)
             return [style.backgroundColor, style.color]
@@ -168,12 +168,14 @@ async page => {
       }
     }
     check(await page.locator('.knowledge-flow, main canvas').count() === 0, '首页仍挂载旧流线')
-    check(await page.locator('.hero-illustration[aria-hidden=true]').count() === 1, '首页图案缺少装饰语义')
+    check((await page.locator('#home-title').innerText()).replace(/\s+/g, '') === '汽车质量工作台', '工作台标题缺少质量场景')
+    check((await page.locator('.hero-description').innerText()).trim() === branding.branding.title, '首页未沿用部署配置的标题')
+    check(await page.locator('.home-intro').evaluate(el => getComputedStyle(el).backgroundImage.includes('/qms-assembly-line.jpg')), '首页缺少装配线背景')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     check(await page.locator('.entry-shell').evaluate(el => getComputedStyle(el).transitionDuration) === '0s', '减少动效未生效')
     check(!resources.some(url => /gsap|fontshare|\/home\/(providers|knowledge|multiagent|workspace)/.test(url)), '残留产品资源或动效、字体依赖')
     check(await page.locator('a[href*="github.com"]').count() === 0, '首页仍包含 GitHub 跳转')
-    check(await page.locator('.hero-rule, .motion-toggle, main a').count() === 0, '保留了横杠、暂停入口或正文链接')
+    check(await page.locator('.hero-rule, .motion-toggle, main a:not(.photo-credit)').count() === 0, '首页出现旧装饰或额外的正文链接')
     check(await page.locator('.entry-toolbar button').count() === 1, '主操作没有收敛为一个按钮')
     const input = page.locator('#home-prompt')
     await page.locator('#home-title').click()
@@ -249,7 +251,7 @@ async page => {
     branding.branding = { name: '自定义产品', logo: '/favicon.svg?custom-product', title: '把团队知识，变成下一步行动', login_bg: '/login-bg.jpg?custom-product' }
     await page.reload()
     await waitHome()
-    check(await page.locator('.hero-content p').innerText() === '把团队知识，变成下一步行动', '自定义标题丢失')
+    check(await page.locator('.hero-description').innerText() === '把团队知识，变成下一步行动', '自定义标题丢失')
     check(await page.locator('.brand span').innerText() === '自定义产品' && await page.locator('.brand img').getAttribute('src') === '/favicon.svg?custom-product', '首页产品名称或Logo丢失')
     branding.branding.name = 'ExampleProductNameForEnterpriseDeploymentWithoutSpaces'
     await page.setViewportSize({ width: 768, height: 768 })
@@ -263,7 +265,7 @@ async page => {
     check(await page.locator('.subtitle').count() === 0, '空副标题仍占用段落')
     await page.locator('.primary-button').scrollIntoViewIfNeeded()
     const longLayout = await page.evaluate(() => {
-      const title = document.querySelector('.hero-content p').getBoundingClientRect()
+      const title = document.querySelector('.hero-description').getBoundingClientRect()
       const main = document.querySelector('main').getBoundingClientRect()
       return { overflowX: document.documentElement.scrollWidth > innerWidth + 1, textInsideMain: title.top >= main.top && title.bottom <= main.bottom, height: document.documentElement.scrollHeight }
     })

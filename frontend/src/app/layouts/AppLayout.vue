@@ -385,7 +385,7 @@ div.header,
   background-color: var(--bg-sider);
   height: 100%;
   width: @sidebar-width;
-  border-right: 1px solid var(--gray-100);
+  border-right: 1px solid var(--gray-200);
   overflow: hidden;
   user-select: none;
   transition:
@@ -532,7 +532,7 @@ div.header,
     height: @sidebar-item-height;
     padding: 0 @sidebar-item-padding-x;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background-color: transparent;
     color: var(--gray-700);
     font-size: 14px;
@@ -604,10 +604,19 @@ div.header,
     }
 
     &.active {
-      border-color: transparent;
-      background-color: color-mix(in srgb, var(--gray-100) 6%, var(--gray-100));
-      font-weight: 600;
-      color: var(--gray-1000);
+      border-color: var(--main-100);
+      background-color: var(--main-50);
+      box-shadow: inset 2px 0 var(--main-color);
+      color: var(--main-900);
+
+      .nav-text {
+        font-weight: 600;
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--main-color);
+      outline-offset: -2px;
     }
 
     &.api-docs {

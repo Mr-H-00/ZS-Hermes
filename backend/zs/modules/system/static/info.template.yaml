@@ -2,8 +2,8 @@
 branding:
   name: "企业智能体"               # 产品名称
   logo: "/favicon.svg"       # 产品 Logo（放在 frontend/public 目录下）
-  title: "对话、知识与工具，让 AI 助你完成工作"  # 首页口号
-  login_bg: "/login-bg.jpg"  # 保留本地登录背景
+  title: "查阅检验规范、分析质量问题、编制质量报告。"  # 首页口号
+  login_bg: "/qms-assembly-line.jpg"  # 汽车装配线默认登录背景
 
 # 页脚信息
 footer:

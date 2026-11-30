@@ -38,19 +38,22 @@
         <div class="home-workspace">
           <div class="home-intro">
             <div class="hero-content">
-              <span class="hero-marker" aria-hidden="true"></span>
-              <h1 id="home-title">企业对话<br />工作台</h1>
-              <p v-if="infoStore.branding.title">{{ infoStore.branding.title }}</p>
+              <p class="hero-domain">汽车制造 · QMS</p>
+              <h1 id="home-title">汽车质量<br />工作台</h1>
+              <p v-if="infoStore.branding.title" class="hero-description">{{ infoStore.branding.title }}</p>
             </div>
-            <div class="hero-illustration" aria-hidden="true">
-              <span class="hero-node"><Files :size="22" /></span>
-              <span class="hero-node hero-node--agent"><Bot :size="30" /></span>
-              <span class="hero-node"><Workflow :size="22" /></span>
-            </div>
+            <a
+              class="photo-credit"
+              href="https://commons.wikimedia.org/wiki/File:001_Car_factory_assembly_line_-_Opel_factory_in_Gliwice,_Poland.jpg"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              摄影 Marek Ślusarczyk · CC BY 3.0
+            </a>
           </div>
           <div class="home-entry">
-            <h2><MessageSquarePlus :size="23" aria-hidden="true" /> 开始对话</h2>
-            <p class="entry-description">输入问题或任务，内容会带入新对话草稿。</p>
+            <h2><ClipboardCheck :size="22" aria-hidden="true" /> 开始质量对话</h2>
+            <p class="entry-description">输入检验或质量任务，内容会带入新对话草稿。</p>
             <form class="entry-shell entry-composer" @submit.prevent="goToChat">
               <textarea
                 id="home-prompt"
@@ -91,14 +94,11 @@ import { useRouter } from 'vue-router'
 import {
   ArrowRight,
   ArrowUpRight,
-  Bot,
   ChevronDown,
-  Files,
-  MessageSquarePlus,
+  ClipboardCheck,
   Monitor,
   Moon,
-  Sun,
-  Workflow
+  Sun
 } from '@lucide/vue'
 import { useInfoStore } from '@/modules/settings/model/info'
 import { healthApi } from '@/apis/system_api'
@@ -151,7 +151,7 @@ onMounted(loadData)
   display: flex;
   flex-direction: column;
   color: var(--gray-900);
-  background: var(--gray-30);
+  background: var(--bg-page);
 }
 
 .page-width {
@@ -178,8 +178,9 @@ onMounted(loadData)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 80px;
+  min-height: 76px;
   gap: 20px;
+  border-bottom: 1px solid var(--gray-150);
 }
 
 .brand,
@@ -253,99 +254,73 @@ onMounted(loadData)
 
 .home-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  min-height: 490px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 510px;
   overflow: hidden;
   border: 1px solid var(--gray-200);
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--gray-0);
 }
 
 .home-intro {
   position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 40px;
-  padding: clamp(28px, 4vw, 60px);
-  color: #f2fbfa;
-  background: radial-gradient(ellipse at 90% 105%, #196553 0, transparent 65%), #0c3842;
-
-  &::before {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background-image:
-      linear-gradient(#8de4d022 1px, transparent 1px),
-      linear-gradient(90deg, #8de4d022 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: linear-gradient(140deg, transparent 30%, #000);
-    content: '';
-    pointer-events: none;
-  }
+  align-items: flex-start;
+  gap: 64px;
+  padding: clamp(28px, 4vw, 56px);
+  color: var(--quality-photo-text);
+  background:
+    linear-gradient(
+      180deg,
+      var(--quality-photo-surface) 5%,
+      color-mix(in srgb, var(--quality-photo-surface) 94%, transparent) 22%,
+      transparent 72%,
+      var(--quality-photo-surface) 100%
+    ),
+    var(--quality-photo-surface) url('/qms-assembly-line.jpg') 54% center / cover no-repeat;
 }
 
-.hero-marker {
-  display: block;
-  width: 36px;
-  height: 4px;
-  margin-bottom: 24px;
-  border-radius: 2px;
-  background: #78e5ce;
+.hero-domain {
+  width: fit-content;
+  margin: 0 0 18px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--quality-photo-rule);
+  color: var(--quality-photo-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
 .hero-content h1 {
   margin: 0;
   color: inherit;
-  font-size: clamp(38px, 4.5vw, 68px);
+  font-size: 52px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
-.hero-content p {
+.hero-description {
   max-width: 22em;
-  margin: 20px 0 0;
-  color: #c4dfdf;
+  margin: 16px 0 0;
+  color: var(--quality-photo-text);
   font-size: 15px;
-  line-height: 1.7;
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
 
-.hero-illustration {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: min(100%, 300px);
+.photo-credit {
+  margin-top: auto;
+  color: var(--quality-photo-muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 
-  &::before {
-    position: absolute;
-    z-index: -1;
-    inset-inline: 16px;
-    border-top: 1px dashed #78e5ce99;
-    content: '';
+  &:hover,
+  &:focus-visible {
+    color: var(--quality-photo-text);
   }
-}
-
-.hero-node {
-  display: grid;
-  width: 48px;
-  min-height: 48px;
-  place-items: center;
-  border: 1px solid #78e5ce65;
-  border-radius: 10px;
-  background: #143f48;
-  color: #a4eee0;
-}
-
-.hero-node--agent {
-  width: 66px;
-  min-height: 66px;
-  border-color: #78e5ce;
-  border-radius: 15px;
-  background: #176358;
-  color: #f2fbfa;
 }
 
 .home-entry {
@@ -360,7 +335,7 @@ onMounted(loadData)
   gap: 10px;
   margin: 0;
   color: var(--gray-1000);
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 650;
 
   svg {
@@ -379,7 +354,7 @@ onMounted(loadData)
 .entry-shell {
   overflow: hidden;
   border: 1px solid var(--gray-300);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--gray-0);
   transition: border-color 180ms ease;
 
@@ -440,28 +415,16 @@ onMounted(loadData)
 .primary-button {
   min-height: 36px;
   padding: 0 10px;
-  border-color: #0c3842;
-  background: #0c3842;
-  color: #f2fbfa;
+  border-color: var(--main-color);
+  background: var(--main-color);
+  color: var(--color-on-primary);
   white-space: nowrap;
 
   &:hover,
   &:active {
-    border-color: #195449;
-    background: #195449;
+    border-color: var(--main-800);
+    background: var(--main-800);
   }
-}
-
-:global(:root.dark .home-container .primary-button) {
-  border-color: #78e5ce;
-  background: #78e5ce;
-  color: #0c3842;
-}
-
-:global(:root.dark .home-container .primary-button:hover),
-:global(:root.dark .home-container .primary-button:active) {
-  border-color: #a4eee0;
-  background: #a4eee0;
 }
 
 .site-footer {
@@ -482,7 +445,11 @@ onMounted(loadData)
 @media (max-width: 960px) {
   .home-workspace {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    min-height: 420px;
+    min-height: 450px;
+  }
+
+  .hero-content h1 {
+    font-size: 40px;
   }
 
   .entry-toolbar {

@@ -3,28 +3,28 @@
   --shadow-popover: none;
   --color-on-primary: var(--gray-0);
 
-  --main-1000: #e1f6fb;
-  --main-900: #c4eaf5;
-  --main-800: #a3d8e8;
-  --main-700: #82c3d6;
-  --main-600: #5faec2;
-  --main-500: #4a9fb8;
-  --main-400: #3996ae;
-  --main-300: #24839a;
-  --main-200: #046a82;
-  --main-100: #035065;
-  --main-50: #023944;
-  --main-40: #01151f;
-  --main-30: #010d14;
-  --main-20: #010a0f;
-  --main-10: #00070a;
-  --main-5: #000405;
-  --main-1: #000102;
-  --main-0: #000000;
+  --main-1000: #e7f1fc;
+  --main-900: #d5e7f8;
+  --main-800: #b3d2ef;
+  --main-700: #92bde8;
+  --main-600: #7aaedc;
+  --main-500: #75a9db;
+  --main-400: #5588b8;
+  --main-300: #426e9a;
+  --main-200: #31577d;
+  --main-100: #27415b;
+  --main-50: #20364f;
+  --main-40: #1d3046;
+  --main-30: #1a2b3e;
+  --main-20: #172638;
+  --main-10: #141e2c;
+  --main-5: #101926;
+  --main-1: #0d1520;
+  --main-0: #111923;
 
   /* 保留原有的 main 变量 */
-  --main-color: #4a9fb8;
-  --main-bright: #5faec2;
+  --main-color: var(--main-700);
+  --main-bright: var(--main-600);
 
   /* 辅助色：暖金色系，深色模式反转刻度，与 --main-* 对齐 */
   --second-1000: #faf3e2;
@@ -50,28 +50,28 @@
 
   --gray-10000: #fafafa;
   --gray-2000: #f8fafa;
-  --gray-1000: #f5f7f7;
-  --gray-900: #eff2f2;
-  --gray-800: #eef0f0;
-  --gray-700: #e4e6e6;
-  --gray-600: #d7d9d9;
-  --gray-500: #bdbfbf;
-  --gray-400: #979999;
-  --gray-300: #70767c;
+  --gray-1000: #f1f5fa;
+  --gray-900: #e5edf6;
+  --gray-800: #dce6f1;
+  --gray-700: #ccd9e8;
+  --gray-600: #b5c5d7;
+  --gray-500: #9cacbf;
+  --gray-400: #8294aa;
+  --gray-300: #586b82;
   /* 低阶灰提供表面与交互过渡，优先通过背景区分区域。 */
-  --gray-200: #4a5056;
-  --gray-150: #3d4247;
-  --gray-100: #34383d;
-  --gray-50: #2d3135;
-  --gray-40: #2b2f33;
-  --gray-30: #292d31;
-  --gray-25: #272b2f;
-  --gray-20: #25292d;
-  --gray-10: #222529;
-  --gray-0: #1d2024;
+  --gray-200: #40536b;
+  --gray-150: #33465e;
+  --gray-100: #2c3d53;
+  --gray-50: #26364a;
+  --gray-40: #243348;
+  --gray-30: #223044;
+  --gray-25: #202e41;
+  --gray-20: #1f2b3e;
+  --gray-10: #1b2739;
+  --gray-0: #182336;
 
   /* 页面底色独立于表面色，避免页面、卡片、输入框同色。 */
-  --bg-page: #141619;
+  --bg-page: #101925;
   --border-surface: var(--gray-150);
   --border-surface-hover: var(--gray-200);
 
@@ -134,7 +134,7 @@
   --chart-palette-10: #a8a8a8;
 
   /* 侧栏与主区同层但可区分，避免 main-5 在深色下退化成近纯黑。 */
-  --bg-sider: #17191d;
+  --bg-sider: #142032;
   --bg-sider-hover: var(--gray-25);
   --color-text: #ffffff;
 
@@ -165,7 +165,7 @@
   --light-0: rgba(0, 0, 0, 0);
 
   /* Ant Design 兼容变量 - 深色模式 */
-  --color-bg-container: #1f1f1f;
+  --color-bg-container: var(--gray-0);
   --color-bg-elevated: var(--gray-30);
   --color-text-secondary: rgba(255, 255, 255, 0.65);
   --color-text-tertiary: rgba(255, 255, 255, 0.45);
