@@ -9,7 +9,7 @@ from sqlalchemy import text
 if TYPE_CHECKING:
     from zs.infrastructure.postgres.manager import PostgresManager
 
-BUSINESS_SCHEMA_VERSION = 4
+BUSINESS_SCHEMA_VERSION = 5
 KNOWLEDGE_SCHEMA_VERSION = 3
 SCHEMA_VERSION_TABLE = "zs_schema_migrations"
 

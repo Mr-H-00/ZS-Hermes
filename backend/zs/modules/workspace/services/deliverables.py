@@ -12,6 +12,7 @@ import uuid
 from pathlib import PurePosixPath
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from zs.infrastructure.file_preview import preview_too_large
 from zs.infrastructure.filesystem import await_io
@@ -152,7 +153,8 @@ async def save_run_deliverables(
         raise
 
 
-async def list_deliverables(*, uid: str, query: str, file_type: str, page: int, page_size: int, db) -> dict:
+# 按用户、关键词和文件类型分页，返回未归档成果列表与总数。
+async def list_deliverables(*, uid: str, query: str, file_type: str, page: int, page_size: int, db: AsyncSession) -> dict:
     """返回当前 Web 用户的成果分页，查询与来源标题保持同一身份边界。"""
     items, total = await DeliverableRepository(db).list_for_user(
         uid=uid, query=query.strip(), file_type=file_type, page=page, page_size=page_size
@@ -175,6 +177,14 @@ async def list_deliverables(*, uid: str, query: str, file_type: str, page: int, 
         "page": page,
         "page_size": page_size,
     }
+
+
+# 归档当前用户指定的成果，提交后由调用方返回结果。
+async def archive_deliverable(*, deliverable_id: str, uid: str, db: AsyncSession) -> None:
+    """提交当前 Web 用户的成果归档状态。"""
+    if not await DeliverableRepository(db).archive(deliverable_id, uid):
+        raise ResourceNotFoundError("成果不存在")
+    await db.commit()
 
 
 async def read_deliverable(*, deliverable_id: str, uid: str, db, preview: bool = False, download: bool = False):

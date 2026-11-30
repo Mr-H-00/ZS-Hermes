@@ -1,14 +1,14 @@
-"""个人成果的 Web 列表、预览与下载路由。"""
+"""个人成果的 Web 列表、归档、预览与下载路由。"""
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zs.api.dependencies.auth import get_db, get_required_user
 from zs.api.responses.files import render_file_result
 from zs.modules.identity.models import User
-from zs.modules.workspace.services.deliverables import list_deliverables, read_deliverable
+from zs.modules.workspace.services.deliverables import archive_deliverable, list_deliverables, read_deliverable
 
 deliverables = APIRouter(prefix="/workspace/deliverables", tags=["workspace"])
 
@@ -20,6 +20,7 @@ async def require_web_deliverables_user(request: Request, user: User = Depends(g
     return user
 
 
+# 按请求的筛选条件及页码返回当前 Web 用户的成果分页。
 @deliverables.get("")
 async def get_deliverables(
     query: str = Query("", max_length=255),
@@ -29,8 +30,20 @@ async def get_deliverables(
     current_user: User = Depends(require_web_deliverables_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """分页读取当前用户已自动保存的成果。"""
+    """分页读取当前用户尚未归档的成果。"""
     return await list_deliverables(uid=str(current_user.uid), query=query, file_type=file_type, page=page, page_size=page_size, db=db)
+
+
+# 按成果 ID 归档当前用户的成果，提交后返回 204。
+@deliverables.post("/{deliverable_id}/archive", status_code=204)
+async def archive_deliverable_route(
+    deliverable_id: str,
+    current_user: User = Depends(require_web_deliverables_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """归档当前用户的成果。"""
+    await archive_deliverable(deliverable_id=deliverable_id, uid=str(current_user.uid), db=db)
+    return Response(status_code=204)
 
 
 @deliverables.get("/{deliverable_id}/preview")

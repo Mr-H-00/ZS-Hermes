@@ -14,7 +14,7 @@ Owner：backend/zs/modules/workspace/services/deliverables.py
 
 成果记录、查询和认证读取由 Workspace 领域拥有。副本位于用户数据根下独立于普通可编辑 Workspace 的 `/deliverables` 目录，并通过 `Workspace.user_data` 复用 no-follow 文件边界。成果列表按当前 Web 用户分页、搜索、类型筛选并返回来源对话；预览和下载只读取保存副本，音视频由前端通过认证请求获取 Blob。
 
-新增 `workspace_deliverables` 属于 business Schema，通过显式、事务化、可重跑的升级入口从 `business=3/knowledge=3` 提升到 `business=4/knowledge=3`；API、worker 启动不隐式建表。前端网盘保留现有页签，正式提供我的成果列表、空态、错误重试、预览、下载和来源对话入口。
+`workspace_deliverables` 属于 business Schema，通过显式、事务化、可重跑的升级入口纳入当前结构。API 与 worker 启动校验结构版本。前端网盘提供我的成果列表、空态、错误重试、预览、下载和来源对话入口。后续的列表状态行为见[我的成果归档](./2026-11-30-workspace-deliverable-archive.md)。
 
 ## 替代方案
 

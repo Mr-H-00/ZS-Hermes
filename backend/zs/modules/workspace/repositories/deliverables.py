@@ -1,6 +1,6 @@
 """个人成果的持久化与用户可见性查询。"""
 
-from sqlalchemy import and_, func, not_, or_, select
+from sqlalchemy import and_, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zs.modules.agents.models.sessions import Session
@@ -14,10 +14,16 @@ class DeliverableRepository:
         """绑定调用方拥有事务的数据库会话。"""
         self.db = db
 
+    # 按成果 ID、用户和 APP 查找可在成果目录读取的文件。
     async def get_for_user(self, deliverable_id: str, uid: str, *, app_id: str | None = None) -> Deliverable | None:
-        """读取指定身份可见的成果，其他身份统一返回不存在。"""
+        """只读取指定身份下尚未归档的成果。"""
         return await self.db.scalar(
-            select(Deliverable).where(Deliverable.id == deliverable_id, Deliverable.uid == uid, Deliverable.app_id == app_id)
+            select(Deliverable).where(
+                Deliverable.id == deliverable_id,
+                Deliverable.uid == uid,
+                Deliverable.app_id == app_id,
+                Deliverable.archived.is_(False),
+            )
         )
 
     async def get_publication(self, run_id: str, operation_id: str, source_path: str) -> Deliverable | None:
@@ -39,8 +45,8 @@ class DeliverableRepository:
     async def list_for_user(
         self, *, uid: str, query: str, file_type: str, page: int, page_size: int, app_id: str | None = None
     ) -> tuple[list[tuple[Deliverable, str | None]], int]:
-        """按文件名与类型分页查询当前用户成果及来源对话标题。"""
-        predicates = [Deliverable.uid == uid, Deliverable.app_id == app_id]
+        """按文件名与类型分页查询未归档成果及来源对话标题。"""
+        predicates = [Deliverable.uid == uid, Deliverable.app_id == app_id, Deliverable.archived.is_(False)]
         if query:
             predicates.append(Deliverable.name.icontains(query, autoescape=True))
         categories = {
@@ -79,3 +85,14 @@ class DeliverableRepository:
             .limit(page_size)
         )
         return list(rows.all()), int(total or 0)
+
+    # 按成果 ID、用户和 APP 范围归档，返回是否命中记录。
+    async def archive(self, deliverable_id: str, uid: str, *, app_id: str | None = None) -> bool:
+        """在同一条写入语句中执行归属校验和状态更新。"""
+        result = await self.db.scalar(
+            update(Deliverable)
+            .where(Deliverable.id == deliverable_id, Deliverable.uid == uid, Deliverable.app_id == app_id)
+            .values(archived=True)
+            .returning(Deliverable.id)
+        )
+        return result is not None

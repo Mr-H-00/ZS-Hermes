@@ -17,11 +17,16 @@ from fastapi import FastAPI
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from test.integration.support.postgres_schema import scoped_manager
 from zs.api.dependencies.auth import get_db
 from zs.api.errors import domain_error_handler
+from zs.api.routers.public_v1.agents.capabilities import router as thread_capabilities
 from zs.api.routers.workspace.deliverables import deliverables
 from zs.infrastructure.postgres.base import BusinessBase
 from zs.infrastructure.postgres.models import load_models
+from zs.infrastructure.postgres.schema import get_schema_versions
+from zs.migrations.schema import create_schema_version_table, record_schema_version
+from zs.migrations.workspace_deliverables import upgrade_workspace_deliverables_schema
 from zs.modules.agents.models.runs import AgentRun
 from zs.modules.agents.models.sessions import Session
 from zs.modules.agents.models.turns import AgentTurn
@@ -108,6 +113,7 @@ async def deliverables_env(monkeypatch, tmp_path):
     app = FastAPI()
     app.add_exception_handler(DomainError, domain_error_handler)
     app.include_router(deliverables, prefix="/api")
+    app.include_router(thread_capabilities, prefix="/api/v1/agents")
     app.dependency_overrides[get_db] = isolated_db
     config = uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error", lifespan="off")
     listener = config.bind_socket()
@@ -120,7 +126,7 @@ async def deliverables_env(monkeypatch, tmp_path):
                     await task
                 await asyncio.sleep(0.02)
         async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{listener.getsockname()[1]}", timeout=10) as client:
-            yield {"client": client, "db": factory, "headers": headers}
+            yield {"client": client, "db": factory, "headers": headers, "manager": scoped_manager(engine)}
     finally:
         server.should_exit = True
         await task
@@ -290,6 +296,74 @@ async def test_http_list_filters_pagination_and_uid_app_visibility(deliverables_
         await db.commit()
     api_response = await client.get(BASE, headers={"Authorization": f"Bearer {secret}"})
     assert api_response.status_code == 403, api_response.text
+    response = await client.post(f"{BASE}/{own.id}/archive", headers={"Authorization": f"Bearer {secret}"})
+    assert response.status_code == 403, response.text
+
+
+# 使用真实 HTTP 和独立数据库回读归档状态和来源对话的文件。
+async def test_archive_only_changes_the_personal_deliverable(deliverables_env):
+    """归档只移动成果列表位置，来源对话仍然下载现有原文件。"""
+    env = deliverables_env
+    original = b"# Original report\n"
+    item = await publish(env, content=original)
+    other = await publish(env, name="other.md", scope=2)
+    external = await publish(env, name="external.md", scope=1)
+    client, headers = env["client"], env["headers"]["alice"]
+    item_url = f"{BASE}/{item.id}"
+    source = b"# Current conversation file\n"
+    (user_workspace_dir("alice") / "projects/20261116/000000/report.md").write_bytes(source)
+    source_url = f"/api/v1/agents/sessions/{item.thread_id}/artifacts/{item.source_path.lstrip('/')}?download=true"
+    assert (await client.get(source_url, headers=headers)).content == source
+
+    assert (await client.post(f"{item_url}/archive")).status_code == 401
+    for hidden_item in (other, external):
+        denied = await client.post(f"{BASE}/{hidden_item.id}/archive", headers=headers)
+        assert denied.status_code == 404, denied.text
+    denied = await client.post(f"{item_url}/archive", headers=env["headers"]["bob"])
+    assert denied.status_code == 404, denied.text
+    assert (await client.get(BASE, headers=headers)).json()["total"] == 1
+    assert (await client.get(f"{item_url}/download", headers=headers)).content == original
+
+    for _ in range(2):
+        response = await client.post(f"{item_url}/archive", headers=headers)
+        assert response.status_code == 204, response.text
+    for params in ({}, {"query": "report", "file_type": "document"}, {"archived": True}):
+        listing = (await client.get(BASE, headers=headers, params=params)).json()
+        assert listing["items"] == [] and listing["total"] == 0
+    for endpoint in ("preview", "download", "content"):
+        response = await client.get(f"{item_url}/{endpoint}", headers=headers)
+        assert response.status_code == 404, response.text
+    async with env["db"]() as db:
+        states = dict((await db.execute(select(Deliverable.id, Deliverable.archived))).all())
+        assert states == {item.id: True, other.id: False, external.id: False}
+    saved = Workspace("alice", root_path=global_user_data_dir("alice"))
+    assert saved.read_authorized_file(item.saved_path, 1024) == original
+    assert (await client.get(source_url, headers=headers)).content == source
+
+
+# 用已保存的真实成果模拟 4/3 旧库，验证补列、文件保留和重跑。
+async def test_archive_upgrade_preserves_a_published_deliverable(deliverables_env):
+    """旧成果在升级后可下载，重复升级保留用户已经归档的状态。"""
+    env = deliverables_env
+    content = b"# Before the upgrade\n"
+    item = await publish(env, content=content)
+    manager = env["manager"]
+    await create_schema_version_table(manager)
+    await record_schema_version(manager, "business", 4)
+    await record_schema_version(manager, "knowledge", 3)
+    async with manager.async_engine.begin() as conn:
+        await conn.execute(text("ALTER TABLE workspace_deliverables DROP COLUMN archived"))
+
+    await upgrade_workspace_deliverables_schema(manager)
+    assert await get_schema_versions(manager) == {"business": 5, "knowledge": 3}
+    client, headers = env["client"], env["headers"]["alice"]
+    assert [entry["id"] for entry in (await client.get(BASE, headers=headers)).json()["items"]] == [item.id]
+    assert (await client.get(f"{BASE}/{item.id}/download", headers=headers)).content == content
+    response = await client.post(f"{BASE}/{item.id}/archive", headers=headers)
+    assert response.status_code == 204, response.text
+    await upgrade_workspace_deliverables_schema(manager)
+    async with env["db"]() as db:
+        assert await db.scalar(select(Deliverable.archived).where(Deliverable.id == item.id)) is True
 
 
 async def test_publish_rejects_wrong_owner_and_source_symlink_without_metadata(deliverables_env):

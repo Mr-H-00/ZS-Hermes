@@ -60,10 +60,18 @@
           </td>
           <td class="deliverable-meta">{{ getFileExtensionLabel(file.name) || '文件' }}</td>
           <td class="deliverable-meta">{{ formatFileSize(file.size) }}</td>
-          <td class="deliverable-meta">{{ formatDateTime(file.created_at) }}</td>
+          <td class="deliverable-meta deliverable-date">{{ formatDateTime(file.created_at) }}</td>
           <td class="deliverable-actions">
             <a-button type="text" class="lucide-icon-btn" :aria-label="`下载 ${file.name}`" :loading="downloadingIds.has(file.id)" @click="download(file)">
               <template #icon><Download :size="16" /></template>
+            </a-button>
+            <a-button
+              type="text"
+              :aria-label="`归档 ${file.name}`"
+              :loading="archivingIds.has(file.id)"
+              @click="archive(file)"
+            >
+              归档
             </a-button>
           </td>
         </tr></tbody>
@@ -144,6 +152,7 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref('')
 const downloadingIds = ref(new Set())
+const archivingIds = ref(new Set())
 const selectedFile = ref(null)
 const previewFile = ref(null)
 const previewLoading = ref(false)
@@ -157,8 +166,18 @@ const load = async () => {
   loading.value = true
   error.value = ''
   try {
-    const result = await deliverablesApi.list({ query: appliedQuery.value, fileType: fileType.value, page: page.value, pageSize })
+    const result = await deliverablesApi.list({
+      query: appliedQuery.value,
+      fileType: fileType.value,
+      page: page.value,
+      pageSize
+    })
     if (request !== listRequest) return
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
+    if (page.value > lastPage) {
+      page.value = lastPage
+      return load()
+    }
     items.value = result.items
     total.value = result.total
   } catch (cause) {
@@ -182,6 +201,21 @@ const search = () => {
 const changePage = (value) => {
   page.value = value
   return load()
+}
+
+/** 归档当前成果，提交成功后刷新列表。 */
+const archive = async (file) => {
+  if (archivingIds.value.has(file.id)) return
+  archivingIds.value.add(file.id)
+  try {
+    await deliverablesApi.archive(file.id)
+    message.success('归档成功')
+    await load()
+  } catch (cause) {
+    message.error(cause?.message || '归档成果失败，请重试')
+  } finally {
+    archivingIds.value.delete(file.id)
+  }
 }
 
 /** 关闭预览时释放认证读取产生的临时 URL。 */
@@ -274,15 +308,29 @@ onUnmounted(() => { listRequest++; closePreview() })
 .deliverable-name:hover, .deliverable-source:hover { color: var(--main-color); }
 .deliverable-source { max-width: 240px; gap: 4px; color: var(--color-text-secondary); font-size: 12px; }
 .deliverable-meta { color: var(--color-text-secondary); white-space: nowrap; }
-.deliverable-actions { text-align: right; }
+.deliverable-actions { text-align: right; white-space: nowrap; }
 .deliverables-pagination { margin-top: 20px; display: flex; justify-content: flex-end; }
 .deliverable-media { display: block; width: 100%; max-height: calc(100% - 48px); background: var(--gray-25); }
 .media-download { margin-top: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+@media (max-width: 1024px) {
+  .deliverables-table {
+    min-width: 500px;
+    table-layout: fixed;
+    th, td { padding: 12px 8px; }
+    th:first-child { width: 26%; }
+    th:nth-child(2) { width: auto; }
+    th:nth-child(3) { width: 48px; }
+    th:nth-child(4) { width: 60px; }
+    th:nth-child(5) { width: 96px; }
+    th:last-child { width: 100px; }
+  }
+  .deliverable-name { max-width: 100%; }
+  .deliverable-date { white-space: normal; }
+}
 @media (max-width: 768px) {
   .deliverables-browser { padding: 16px; }
   .deliverables-search { width: 100%; }
   .deliverables-refresh { margin-left: auto; }
-  .deliverable-name { max-width: 240px; }
 }
 </style>

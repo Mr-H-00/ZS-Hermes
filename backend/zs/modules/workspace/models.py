@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import relationship
@@ -53,6 +55,7 @@ class Deliverable(Base):
     size = Column(BigInteger, nullable=False)
     mime_type = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    archived = Column(Boolean, nullable=False, server_default=false())
 
 
 class Project(Base):

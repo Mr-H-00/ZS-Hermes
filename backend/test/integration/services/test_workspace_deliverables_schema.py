@@ -39,7 +39,7 @@ async def test_upgrade_preserves_existing_data_and_rerun(previous_schema):
     """重复升级保留用户，成果表、唯一发布约束与版本标记真实存在。"""
     await upgrade_workspace_deliverables_schema(previous_schema)
     await upgrade_workspace_deliverables_schema(previous_schema)
-    assert await get_schema_versions(previous_schema) == {"business": 4, "knowledge": 3}
+    assert await get_schema_versions(previous_schema) == {"business": 5, "knowledge": 3}
     async with previous_schema.async_engine.connect() as conn:
         assert await conn.scalar(text("SELECT password_hash FROM users WHERE uid='retained'")) == "unchanged"
         assert await conn.scalar(text("SELECT count(*) FROM workspace_deliverables")) == 0
@@ -58,7 +58,7 @@ async def test_upgrade_rejects_other_versions_without_writes(previous_schema, bu
     """未知结构不建表、不提升任何域版本。"""
     await record_schema_version(previous_schema, "business", business)
     await record_schema_version(previous_schema, "knowledge", knowledge)
-    with pytest.raises(RuntimeError, match="只支持 business=3/knowledge=3"):
+    with pytest.raises(RuntimeError, match="只支持 business=3 或 4、knowledge=3"):
         await upgrade_workspace_deliverables_schema(previous_schema)
     assert await get_schema_versions(previous_schema) == {"business": business, "knowledge": knowledge}
     async with previous_schema.async_engine.connect() as conn:

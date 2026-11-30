@@ -152,7 +152,7 @@ test('成果下载保留服务端 UTF-8 文件名并释放下载 URL', async (t)
   assert.equal(state.downloadingIds.value.size, 0)
 })
 
-test('成果列表预览媒体与下载统一经过认证 API，不将凭据放入文件 URL', async (t) => {
+test('成果列表、归档和文件读取统一使用认证请求头', async (t) => {
   const server = await createTestServer({ server: { middlewareMode: true }, appType: 'custom' })
   t.after(() => server.close())
   const { configureApiAuth } = await server.ssrLoadModule('/src/apis/auth_context.js')
@@ -160,6 +160,7 @@ test('成果列表预览媒体与下载统一经过认证 API，不将凭据放�
   const requests = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests.push({ url, options })
+    if (options.method === 'POST') return new Response(null, { status: 204 })
     return new Response(JSON.stringify({ items: [], total: 0, page: 2, page_size: 20 }), { headers: { 'content-type': 'application/json' } })
   })
   const { deliverablesApi } = await server.ssrLoadModule('/src/apis/deliverables_api.js')
@@ -167,6 +168,7 @@ test('成果列表预览媒体与下载统一经过认证 API，不将凭据放�
   await deliverablesApi.preview('saved/id')
   await deliverablesApi.content('saved/id')
   await deliverablesApi.download('saved/id')
+  await deliverablesApi.archive('saved/id')
   const search = new URL(requests[0].url, 'http://zs.local').searchParams
   assert.equal(search.get('query'), '报告')
   assert.equal(search.get('file_type'), 'document')
@@ -174,8 +176,11 @@ test('成果列表预览媒体与下载统一经过认证 API，不将凭据放�
   assert.deepEqual(requests.slice(1).map(({ url }) => url), [
     '/api/workspace/deliverables/saved%2Fid/preview',
     '/api/workspace/deliverables/saved%2Fid/content',
-    '/api/workspace/deliverables/saved%2Fid/download'
+    '/api/workspace/deliverables/saved%2Fid/download',
+    '/api/workspace/deliverables/saved%2Fid/archive'
   ])
+  assert.equal(requests[4].options.method, 'POST')
+  assert.equal(requests[4].options.body, undefined)
   for (const { url, options } of requests) {
     assert.equal(options.headers.Authorization, 'Bearer fixture-token')
     assert.equal(url.includes('fixture-token'), false)
