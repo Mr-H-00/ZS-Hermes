@@ -99,6 +99,9 @@
               <span>正在加载对话...</span>
             </div>
             <div class="chat-box">
+              <div v-if="showStartScreen" class="chat-greeting-input">
+                <h1>{{ randomGreeting }}</h1>
+              </div>
               <button
                 v-if="historyPages[currentChatId]?.hasMore"
                 type="button"
@@ -223,11 +226,6 @@
                     重试发送
                   </button>
                 </div>
-                <!-- 打招呼区域 - 在输入框上方 -->
-                <div v-if="showStartScreen" class="chat-greeting-input">
-                  <h1>{{ randomGreeting }}</h1>
-                </div>
-
                 <section
                   v-if="visibleQueuedInputs.length"
                   class="queued-request-panel"
@@ -429,7 +427,7 @@
                   @added="handleTmpAttachmentsAdded"
                 />
 
-                <div class="bottom-actions" v-if="!showStartScreen">
+                <div class="bottom-actions">
                   <p class="note">
                     当前智能体：{{ currentThreadAgentName }}；请注意辨别内容的可靠性
                   </p>
@@ -3465,6 +3463,8 @@ watch(currentChatId, (threadId, oldThreadId) => {
 }
 
 .chat-main {
+  --start-screen-lift: clamp(0px, calc(40vh - 216px), 144px);
+
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
@@ -3583,9 +3583,11 @@ watch(currentChatId, (threadId, oldThreadId) => {
 }
 
 .chat-greeting-input {
+  position: relative;
+  bottom: var(--start-screen-lift);
+  margin-block: auto;
   padding: 10px 0;
   text-align: center;
-  margin-bottom: 7vh;
 
   h1 {
     font-size: 1.4rem;
@@ -4058,17 +4060,11 @@ watch(currentChatId, (threadId, oldThreadId) => {
   }
 
   &.start-screen {
-    position: absolute;
-    top: 45%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    bottom: auto;
-    max-width: 800px;
-    width: 90%;
-    background: transparent;
-    padding: 0;
-    border-top: none;
-    z-index: 100; /* Ensure it's above other elements */
+    bottom: var(--start-screen-lift);
+
+    .bottom-actions {
+      visibility: hidden;
+    }
   }
 }
 

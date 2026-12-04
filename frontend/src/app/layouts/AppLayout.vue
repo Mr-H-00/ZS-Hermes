@@ -4,7 +4,11 @@ import { useMediaQuery } from '@vueuse/core'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   BarChart3,
+  Archive,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
+  Ellipsis,
   LibraryBig,
   Box,
   Clock3,
@@ -151,69 +155,41 @@ onUnmounted(sessionRouteCache.dispose)
 const activeJobCount = computed(() => activeCountRef.value || 0)
 const productName = computed(() => infoStore.branding.name || 'Yuxi')
 
-// 下面是导航菜单部分，添加智能体项
-const mainList = computed(() => {
-  const items = [
-    {
-      name: '新对话',
-      path: '/agent',
-      activePaths: ['/agent'],
-      icon: MessageCircle,
-      activeIcon: MessageCircle
-    }
-  ]
+const mainList = [
+  { name: '新对话', path: '/agent', icon: MessageCircle },
+  { name: '定时任务', path: '/schedules', icon: Clock3 },
+  { name: '智能体', path: '/agent-manage', icon: Box },
+  { name: '知识库', path: '/extensions', icon: LibraryBig },
+  { name: '技能·工具·MCP', path: '/capabilities', icon: Wrench }
+]
+const moreList = computed(() => [
+  { name: '翻译', path: '/translate', icon: Languages },
+  { name: '绘画', path: '/paintings', icon: Palette },
+  { name: '网盘', path: '/workspace', icon: NetDiskIcon },
+  ...(userStore.isAdmin ? [{ name: 'API服务', path: '/api-services', icon: Unplug }] : []),
+  { name: '归档管理', path: '/archives', icon: Archive },
+  ...(userStore.isSuperAdmin ? [{ name: '数据总览', path: '/dashboard', icon: BarChart3 }] : [])
+])
+const isNavItemActive = ({ path }) => route.path === path || route.path.startsWith(`${path}/`)
+const moreExpanded = ref(false)
+const morePreviewOpen = ref(false)
+const moreInlineVisible = computed(() => moreExpanded.value && !sidebarCollapsed.value)
+const activeMoreItem = computed(() => moreList.value.some(isNavItemActive))
 
-  items.push({ name: '定时任务', path: '/schedules', icon: Clock3, activeIcon: Clock3 })
+const setMorePreview = (open) => {
+  morePreviewOpen.value = open && !moreInlineVisible.value
+}
 
-  items.push({
-    name: '智能体',
-    path: '/agent-manage',
-    icon: Box,
-    activeIcon: Box
-  })
-
-  items.push({
-    name: '知识库',
-    path: '/extensions',
-    activePaths: ['/extensions'],
-    icon: LibraryBig,
-    activeIcon: LibraryBig
-  })
-
-  items.push({
-    name: '网盘',
-    path: '/workspace',
-    icon: NetDiskIcon,
-    activeIcon: NetDiskIcon
-  })
-
-  items.push({ name: '翻译', path: '/translate', icon: Languages, activeIcon: Languages })
-  items.push({ name: '绘画', path: '/paintings', icon: Palette, activeIcon: Palette })
-  items.push({ name: '技能・工具・MCP', path: '/capabilities', icon: Wrench, activeIcon: Wrench })
-  if (userStore.isAdmin) items.push({ name: 'API服务', path: '/api-services', icon: Unplug, activeIcon: Unplug })
-
-  if (userStore.isSuperAdmin) {
-    items.push({
-      name: '数据总览',
-      path: '/dashboard',
-      icon: BarChart3,
-      activeIcon: BarChart3
-    })
-  }
-
-  return items
-})
-
-const isNavItemActive = (item) => {
-  const activePaths = item.activePaths || [item.path]
-  if (item.exactActive) {
-    return activePaths.some((path) => route.path === path)
-  }
-  return activePaths.some((path) => route.path === path || route.path.startsWith(`${path}/`))
+const toggleMore = () => {
+  const expand = !moreInlineVisible.value
+  morePreviewOpen.value = false
+  if (expand && sidebarCollapsed.value) setSidebarCollapsed(false)
+  moreExpanded.value = expand
 }
 
 const setSidebarCollapsed = (collapsed) => {
   sidebarCollapsed.value = collapsed
+  morePreviewOpen.value = false
   sessionsPinned.value = false
   sessionPeekOpen.value = false
 }
@@ -298,30 +274,84 @@ provide('settingsModal', {
           </button>
         </div>
       </div>
-      <div class="nav">
+      <nav class="nav" aria-label="主菜单">
         <RouterLink
-          v-for="(item, index) in mainList"
-          :key="index"
+          v-for="item in mainList"
+          :key="item.path"
           :to="item.path"
-          v-show="!item.hidden"
           class="nav-item"
           :class="{ active: isNavItemActive(item) }"
           :aria-label="item.name"
-          :active-class="item.action ? '' : 'active'"
           @click.stop
         >
           <a-tooltip placement="right" :open="sidebarCollapsed ? undefined : false">
             <template #title>{{ item.name }}</template>
             <component
               class="icon"
-              :is="isNavItemActive(item) ? item.activeIcon : item.icon"
+              :is="item.icon"
               size="18"
               aria-hidden="true"
             />
           </a-tooltip>
           <span class="nav-text">{{ item.name }}</span>
         </RouterLink>
-      </div>
+        <a-popover
+          placement="rightTop"
+          trigger="hover"
+          :arrow="false"
+          :open="morePreviewOpen"
+          :mouse-leave-delay="0.18"
+          overlay-class-name="sidebar-more-popover"
+          @open-change="setMorePreview"
+        >
+          <template #content>
+            <nav class="sidebar-more-preview" aria-label="更多功能预览">
+              <RouterLink
+                v-for="item in moreList"
+                :key="item.path"
+                :to="item.path"
+                :class="{ active: isNavItemActive(item) }"
+                @click="setMorePreview(false)"
+              >
+                <component :is="item.icon" size="16" aria-hidden="true" />
+                {{ item.name }}
+              </RouterLink>
+            </nav>
+          </template>
+          <button
+            type="button"
+            class="nav-item sidebar-more-trigger"
+            :class="{ active: moreInlineVisible || morePreviewOpen || activeMoreItem }"
+            :aria-label="moreInlineVisible ? '收起' : '更多'"
+            :aria-expanded="moreInlineVisible"
+            aria-controls="sidebar-more-links"
+            @click.stop="toggleMore"
+          >
+            <Ellipsis class="icon" aria-hidden="true" />
+            <span class="nav-text">{{ moreInlineVisible ? '收起' : '更多' }}</span>
+            <component
+              :is="moreInlineVisible ? ChevronDown : ChevronRight"
+              v-if="!sidebarCollapsed"
+              class="sidebar-more-chevron"
+              size="16"
+              aria-hidden="true"
+            />
+          </button>
+        </a-popover>
+        <nav v-show="moreInlineVisible" id="sidebar-more-links" class="sidebar-more-links" aria-label="更多功能">
+          <RouterLink
+            v-for="item in moreList"
+            :key="item.path"
+            :to="item.path"
+            class="nav-item"
+            :class="{ active: isNavItemActive(item) }"
+            @click.stop
+          >
+            <component class="icon" :is="item.icon" size="18" aria-hidden="true" />
+            <span class="nav-text">{{ item.name }}</span>
+          </RouterLink>
+        </nav>
+      </nav>
       <div class="fill">
         <SessionNavigation
           ref="normalNavigationRef"
@@ -424,6 +454,38 @@ div.header,
   overflow-y: auto;
 }
 
+:global(.sidebar-more-popover .ant-popover-inner) {
+  padding: 6px;
+}
+
+.sidebar-more-preview {
+  display: grid;
+  gap: 2px;
+  min-width: 152px;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: var(--gray-700);
+    text-decoration: none;
+
+    &:hover,
+    &.active {
+      background: var(--gray-100);
+      color: var(--gray-1000);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--main-color);
+      outline-offset: -2px;
+    }
+  }
+}
+
 .header {
   position: relative;
   display: flex;
@@ -452,6 +514,24 @@ div.header,
     gap: 2px;
     margin-top: 12px;
     padding: 0 @sidebar-padding-x;
+  }
+
+  .sidebar-more-links {
+    display: grid;
+    gap: 2px;
+    padding-inline-start: 8px;
+  }
+
+  .sidebar-more-chevron {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--gray-500);
+  }
+
+  .sidebar-more-trigger:focus-visible,
+  .sidebar-more-links .nav-item:focus-visible {
+    outline: 2px solid var(--main-color);
+    outline-offset: -2px;
   }
 
   .sidebar-brand,

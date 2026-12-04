@@ -89,7 +89,9 @@ export default async function verifyNavigationPanelLoading(page, origin) {
   await page.getByRole('button', { name: '去对话', exact: true }).click()
   await waitForChat(draft)
 
-  await page.getByRole('link', { name: '网盘', exact: true }).click()
+  await page.getByRole('button', { name: '更多', exact: true }).click()
+  await page.getByRole('navigation', { name: '更多功能', exact: true })
+    .getByRole('link', { name: '网盘', exact: true }).click()
   await page.getByRole('heading', { name: '网盘', exact: true }).waitFor()
   await page.getByText('fixture.txt', { exact: true }).click()
   await page.getByText('网盘文件按需预览', { exact: true }).waitFor()

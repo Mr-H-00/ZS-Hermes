@@ -111,6 +111,18 @@ const router = createRouter({
       ]
     },
     {
+      path: '/channels',
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'ChannelsComp',
+          component: () => import('@/pages/ChannelsView.vue'),
+          meta: { requiresAuth: true }
+        }
+      ]
+    },
+    {
       path: '/translate',
       component: AppLayout,
       children: [

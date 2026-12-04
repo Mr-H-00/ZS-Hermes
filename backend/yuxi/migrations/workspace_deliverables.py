@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from yuxi.infrastructure.postgres.manager import PostgresManager, pg_manager
 from yuxi.infrastructure.postgres.models import load_models
-from yuxi.infrastructure.postgres.schema import BUSINESS_SCHEMA_VERSION, get_schema_versions
+from yuxi.infrastructure.postgres.schema import get_schema_versions
 from yuxi.migrations.schema import schema_migration_lock
 
 
@@ -18,7 +18,7 @@ async def upgrade_workspace_deliverables_schema(manager: PostgresManager) -> Non
 
     async with schema_migration_lock(manager):
         versions = await get_schema_versions(manager)
-        if versions == {"business": BUSINESS_SCHEMA_VERSION, "knowledge": 3}:
+        if versions == {"business": 6, "knowledge": 3} or versions == {"business": 7, "knowledge": 3}:
             return
         if versions not in ({"business": 3, "knowledge": 3}, {"business": 4, "knowledge": 3}, {"business": 5, "knowledge": 3}):
             raise RuntimeError(f"归档管理升级只支持 business=3、4 或 5/knowledge=3，当前为 {versions}")
@@ -51,7 +51,7 @@ async def upgrade_workspace_deliverables_schema(manager: PostgresManager) -> Non
             )
             await conn.execute(
                 text("UPDATE yuxi_schema_migrations SET version = :version, applied_at = CURRENT_TIMESTAMP WHERE domain = 'business'"),
-                {"version": BUSINESS_SCHEMA_VERSION},
+                {"version": 6},
             )
 
 

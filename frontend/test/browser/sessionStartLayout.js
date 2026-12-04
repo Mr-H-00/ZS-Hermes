@@ -8,6 +8,11 @@ async (page) => {
   await page.locator('.agent-view .chat-greeting-input').waitFor({ state: 'visible' })
   if (!(await dock.evaluate(el => el.classList.contains('start-screen'))))
     throw new Error('新会话没有欢迎布局')
+  const draftBottomGap = await dock.evaluate(el =>
+    el.closest('.chat-main').getBoundingClientRect().bottom - el.getBoundingClientRect().bottom
+  )
+  if (Math.abs(draftBottomGap - 144) > 1)
+    throw new Error('新会话输入区底部间距不符合欢迎布局')
   await page.evaluate(async () => {
     const { agentApi } = await import('/src/apis/agent_api.js')
     const original = agentApi.sendThreadMessage

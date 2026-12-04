@@ -23,6 +23,7 @@ MODEL_MODULES = (
     "yuxi.modules.system.models",
     "yuxi.modules.background_jobs.models",
     "yuxi.modules.schedules.models",
+    "yuxi.modules.channels.models",
     "yuxi.modules.knowledge.models",
 )
 

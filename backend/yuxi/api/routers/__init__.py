@@ -9,6 +9,7 @@ from yuxi.api.routers.agents.session_links import router as session_links_router
 from yuxi.api.routers.agents.tracing import trace_router
 from yuxi.api.routers.archives import archives
 from yuxi.api.routers.background_jobs import background_jobs
+from yuxi.api.routers.channels import router as channels_router
 from yuxi.api.routers.dashboard import dashboard as dashboard_routes
 from yuxi.api.routers.extensions.mcp import mcp
 from yuxi.api.routers.extensions.skills import skills, user_skills
@@ -54,6 +55,7 @@ router.include_router(scheduled_agents)  # /api/scheduled-tasks* 用户自建 Ag
 router.include_router(archives)
 router.include_router(translation_router)
 router.include_router(paintings_router)
+router.include_router(channels_router)
 
 # 管理与工作台接口：后台作业、权限域以及工具体系配置。
 router.include_router(dashboard_routes)  # /api/dashboard/* 仪表盘聚合数据

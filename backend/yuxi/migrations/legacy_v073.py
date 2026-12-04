@@ -24,7 +24,7 @@ from yuxi.modules.agents.runtime.tool_approval import DEFAULT_TOOL_APPROVAL_MODE
 
 SOURCE_VERSIONS = {"business": 9, "knowledge": 4}
 TARGET_VERSIONS = {"business": BUSINESS_SCHEMA_VERSION, "knowledge": 3}
-MIGRATED_VERSIONS = ({"business": 4, "knowledge": 3}, {"business": 5, "knowledge": 3}, TARGET_VERSIONS)
+MIGRATED_VERSIONS = tuple({"business": version, "knowledge": 3} for version in (4, 5, 6, BUSINESS_SCHEMA_VERSION))
 RENAMED_TABLES = {"sessions": "conversations", "background_jobs": "tasks"}
 LEGACY_ONLY_TABLES = {
     "conversations",
@@ -165,7 +165,7 @@ async def upgrade_legacy_schema(manager) -> dict:
 async def repair_legacy_session_configs(manager, *, apply: bool = False) -> dict:
     """显式修复已迁移旧会话的缺失快照，不覆盖新会话或已有配置。"""
     if await get_schema_versions(manager) not in MIGRATED_VERSIONS:
-        raise RuntimeError("配置修复只支持已迁移的 business=4、5 或 6/knowledge=3")
+        raise RuntimeError("配置修复只支持已迁移的 business=4、5、6 或 7/knowledge=3")
     async with schema_migration_lock(manager):
         async with manager.async_engine.begin() as conn:
             schema = await conn.scalar(text("SELECT current_schema()"))
@@ -180,7 +180,7 @@ async def repair_legacy_agent_configs(manager, *, apply: bool = False) -> dict:
     """显式转换有旧归档来源的资源空值，保留升级后的有效配置。"""
     async with schema_migration_lock(manager):
         if await get_schema_versions(manager) not in MIGRATED_VERSIONS:
-            raise RuntimeError("配置修复只支持已迁移的 business=4、5 或 6/knowledge=3")
+            raise RuntimeError("配置修复只支持已迁移的 business=4、5、6 或 7/knowledge=3")
         async with manager.async_engine.begin() as conn:
             schema = await conn.scalar(text("SELECT current_schema()"))
             archive = f"{schema}_v073_archive"

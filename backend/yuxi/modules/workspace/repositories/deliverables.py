@@ -36,6 +36,23 @@ class DeliverableRepository:
             )
         )
 
+    async def for_web_result(self, *, uid: str, thread_id: str, turn_id: str, run_id: str) -> list[Deliverable]:
+        """读取指定 Web 结果 Run 已发布且可读取的当前用户成果。"""
+        rows = await self.db.scalars(
+            select(Deliverable)
+            .where(
+                Deliverable.uid == uid,
+                Deliverable.app_id.is_(None),
+                Deliverable.thread_id == thread_id,
+                Deliverable.turn_id == turn_id,
+                Deliverable.run_id == run_id,
+                Deliverable.deleted_at.is_(None),
+                Deliverable.saved_path.is_not(None),
+            )
+            .order_by(Deliverable.created_at, Deliverable.id)
+        )
+        return list(rows)
+
     async def add(self, deliverable: Deliverable) -> Deliverable:
         """在当前事务登记已经落盘的成果，不自行提交。"""
         self.db.add(deliverable)

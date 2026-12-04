@@ -32,6 +32,7 @@ from yuxi.workers.background_jobs import reconcile_and_publish_jobs
 _RECONCILIATION_TASK_KEY = "agent_run_reconciliation_task"
 _JOB_RECONCILIATION_TASK_KEY = "background_job_reconciliation_task"
 _SANDBOX_CLEANUP_TASK_KEY = "sandbox_cleanup_task"
+_CHANNEL_SUPERVISOR_TASK_KEY = "channel_supervisor_task"
 
 
 async def startup(ctx: dict) -> None:
@@ -67,6 +68,9 @@ async def startup(ctx: dict) -> None:
     ctx[_RECONCILIATION_TASK_KEY] = asyncio.create_task(_reconcile_agent_run_leases_forever())
     ctx[_JOB_RECONCILIATION_TASK_KEY] = asyncio.create_task(_reconcile_background_jobs_forever())
     ctx[_SANDBOX_CLEANUP_TASK_KEY] = asyncio.create_task(_reconcile_sandboxes_forever())
+    from yuxi.modules.channels.runtime import supervise_channels
+
+    ctx[_CHANNEL_SUPERVISOR_TASK_KEY] = asyncio.create_task(supervise_channels())
 
 
 async def shutdown(ctx: dict) -> None:
@@ -77,6 +81,7 @@ async def shutdown(ctx: dict) -> None:
             ctx.pop(_RECONCILIATION_TASK_KEY, None),
             ctx.pop(_JOB_RECONCILIATION_TASK_KEY, None),
             ctx.pop(_SANDBOX_CLEANUP_TASK_KEY, None),
+            ctx.pop(_CHANNEL_SUPERVISOR_TASK_KEY, None),
         ]
         reconciliation_tasks = [task for task in reconciliation_tasks if task is not None]
         for task in reconciliation_tasks:
