@@ -140,6 +140,13 @@ async def get_admin_user(current_user: User = Depends(get_required_user)):
     return current_user
 
 
+async def get_required_web_user(request: Request, user: User = Depends(get_required_user)) -> User:
+    """仅接受产品登录凭据，拒绝 API Key。"""
+    if getattr(request.state, "api_key", None) is not None:
+        raise HTTPException(status_code=403, detail="仅支持 Web 登录用户")
+    return user
+
+
 async def get_superadmin_user(current_user: User = Depends(get_required_user)):
     """要求超级管理员角色。"""
     if current_user.role != "superadmin":

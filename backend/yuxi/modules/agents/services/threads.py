@@ -170,8 +170,9 @@ async def archive_thread(*, db: AsyncSession, scope: ActorScope, thread_id: str)
         members = [agent_session]
     if await repo.has_unfinished_work(thread_ids=[member.thread_id for member in members], uid=scope.uid, app_id=scope.app_id):
         raise StateConflictError("会话范围内仍有活跃执行或待处理输入，不能归档")
-    agent_session.status = "archived"
-    agent_session.updated_at = utc_now()
+    if agent_session.status == "active":
+        agent_session.status = "archived"
+        agent_session.archived_at = agent_session.updated_at = utc_now()
     await db.commit()
 
 

@@ -153,10 +153,12 @@ class UserConfig(Base):
     """用户级配置"""
 
     __tablename__ = "user_config"
+    __table_args__ = (CheckConstraint("archive_retention_days BETWEEN 1 AND 36500", name="ck_user_config_archive_retention"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     uid = Column(String, ForeignKey("users.uid"), nullable=False, unique=True, index=True)
     enable_memory = Column(Boolean, nullable=False, default=True)
+    archive_retention_days = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 

@@ -40,3 +40,10 @@ async def drop_isolated_schema(schema: str, admin_engine, scoped_engine) -> None
     async with admin_engine.begin() as connection:
         await connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
     await admin_engine.dispose()
+
+
+async def remove_archive_management_columns(connection) -> None:
+    """将隔离测试库的公共表恢复为 5/3 及之前的归档结构。"""
+    await connection.execute(text("ALTER TABLE sessions DROP COLUMN archived_at"))
+    await connection.execute(text("ALTER TABLE scheduled_agent_jobs DROP COLUMN archived_at"))
+    await connection.execute(text("ALTER TABLE user_config DROP COLUMN archive_retention_days"))

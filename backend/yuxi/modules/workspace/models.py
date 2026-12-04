@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
 )
 from sqlalchemy.orm import relationship
@@ -37,6 +38,7 @@ class Deliverable(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint("size >= 0", name="ck_workspace_deliverables_size"),
+        CheckConstraint("saved_path IS NOT NULL OR deleted_at IS NOT NULL", name="ck_workspace_deliverables_saved_path"),
         Index("ix_workspace_deliverables_user_created", "uid", "app_id", "created_at"),
     )
 
@@ -48,11 +50,14 @@ class Deliverable(Base):
     app_id = Column(String(64), nullable=True)
     operation_id = Column(String(128), nullable=False)
     source_path = Column(Text, nullable=False)
-    saved_path = Column(String(1024), nullable=False)
+    saved_path = Column(String(1024), nullable=True)
     name = Column(String(255), nullable=False)
     size = Column(BigInteger, nullable=False)
     mime_type = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    archive_id = Column(Uuid, nullable=True)
+    archived_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class Project(Base):

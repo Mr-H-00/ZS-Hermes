@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
 import { nextTick } from 'vue'
 import { mountSessionWorkspace } from '../helpers/sessionWorkspace.js'
 
@@ -19,7 +20,7 @@ function browserSpeech() {
         recognitions.push(this)
       }
       stop() {
-        this.onend()
+        this.stopped = true
       }
       abort() {
         this.aborted = true
@@ -56,7 +57,7 @@ function login(state, uid = 'alice') {
 
 const result = (text) => ({ results: [Object.assign([{ transcript: text }], { isFinal: true })] })
 
-test('听写在现有草稿尾部追加，未提交消息，切换会话后丢弃旧回调', async (t) => {
+test('听写按音频采集计时，停止后冻结时间，切换会话后丢弃旧回调', async (t) => {
   const browser = browserSpeech()
   const { state } = await mountSessionWorkspace(t, undefined, { window: browser.window, stubChildren: true })
   login(state)
@@ -66,24 +67,51 @@ test('听写在现有草稿尾部追加，未提交消息，切换会话后丢�
   let submissions = 0
   t.mock.method(state.sessionInput, 'send', () => { submissions++ })
   state.userInput.value = '已有文字'
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
 
   state.toggleDictation()
   assert.equal(browser.recognitions.length, 1)
   const recognition = browser.recognitions[0]
   assert.equal(recognition.lang, 'en-US')
-  recognition.onresult(result('New text'))
+  assert.equal(state.voice.dictationPhase, 'starting')
+  now = 2000
+  assert.equal(state.voice.dictationSeconds, 0)
+  recognition.onaudiostart()
+  assert.equal(state.voice.dictationPhase, 'recording')
+  now = 5000
+  await wait(1050)
+  assert.equal(state.voice.dictationSeconds, 3)
   state.toggleDictation()
+  assert.equal(state.voice.dictationPhase, 'stopping')
+  assert.equal(recognition.stopped, true)
+  now = 8000
+  recognition.onaudioend()
+  assert.equal(state.voice.dictationSeconds, 3)
+  recognition.onresult(result('New text'))
+  assert.equal(state.userInput.value, '已有文字')
+  recognition.onend()
+  assert.equal(state.voice.dictationPhase, 'idle')
+  assert.equal(state.voice.dictationSeconds, 0)
   assert.equal(state.userInput.value, '已有文字\n\nNew text')
   assert.equal(submissions, 0)
 
   state.toggleDictation()
   const previous = browser.recognitions[1]
   assert.ok(previous)
+  previous.onaudiostart()
+  now = 9500
+  previous.onaudioend()
+  assert.equal(state.voice.dictationPhase, 'stopping')
+  assert.equal(state.voice.dictationSeconds, 1)
   state.currentThreadId.value = 'new-thread'
   assert.equal(previous.aborted, true)
   state.userInput.value = '其他会话'
+  previous.onaudiostart()
   previous.onresult(result('迟到的结果'))
   previous.onend()
+  assert.equal(state.voice.dictationPhase, 'idle')
+  assert.equal(state.voice.dictationSeconds, 0)
   assert.equal(state.userInput.value, '其他会话')
   assert.equal(submissions, 0)
 })
@@ -105,6 +133,7 @@ test('权限拒绝立即结束识别，切换账户后各自恢复语音偏好',
   browser.recognitions[0].onerror({ error: 'not-allowed' })
   assert.match(error, /权限已被拒绝/)
   assert.equal(state.voice.dictationOwner, null)
+  assert.equal(state.voice.dictationPhase, 'idle')
   state.userStore.uid = 'bob'
   assert.equal(state.voice.preferences.rate, 1)
   assert.equal(state.voice.preferences.dictationEnabled, false)

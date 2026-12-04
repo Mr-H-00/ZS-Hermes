@@ -1,6 +1,6 @@
 <script setup>
 import {
-  ArrowUp, BookOpen, ChevronDown, ChevronUp, Info, Mic, Paperclip, Plus, Scan, Shuffle,
+  ArrowUp, BookOpen, ChevronDown, ChevronUp, Info, Paperclip, Plus, Scan, Shuffle,
   SlidersHorizontal, Square, Trash2, X
 } from '@lucide/vue'
 import { message } from 'ant-design-vue'
@@ -12,6 +12,7 @@ import { modelProviderApi } from '@/apis/system_api'
 import ModelSelectorComponent from '@/modules/agents/ui/ModelSelectorComponent.vue'
 import { useUserStore } from '@/modules/identity'
 import { useVoiceStore } from '@/modules/voice'
+import DictationControl from '@/modules/voice/ui/DictationControl.vue'
 import { deletePainting, readPaintings, savePainting } from '../model/history'
 import { loadPaintingTemplates } from '../model/templates'
 import PaintingArtboard from './PaintingArtboard.vue'
@@ -573,14 +574,12 @@ watch(ownsWorkspace, (owned) => {
               />
             </div>
             <div class="composer-submit">
-              <button
-                type="button"
-                class="composer-control mic"
-                :aria-label="isDictating ? '结束听写' : '开始听写'"
-                :title="isDictating ? '结束听写' : '开始听写'"
-                :disabled="pending || !voice.canRecognize || (voice.dictationOwner && !isDictating)"
-                @click="toggleDictation"
-              ><Square v-if="isDictating" :size="16" /><Mic v-else :size="18" /></button>
+              <DictationControl
+                :phase="isDictating ? voice.dictationPhase : 'idle'"
+                :seconds="voice.dictationSeconds"
+                :disabled="Boolean(pending) || !voice.canRecognize || (Boolean(voice.dictationOwner) && !isDictating)"
+                @toggle="toggleDictation"
+              />
               <button v-if="pending" type="button" class="send-button" aria-label="停止生成" @click="cancelGeneration"><Square :size="15" /></button>
               <button v-else type="submit" class="send-button" aria-label="生成图片" title="生成图片" :disabled="!canSend"><ArrowUp :size="17" /></button>
             </div>
@@ -840,7 +839,7 @@ watch(ownsWorkspace, (owned) => {
   &:hover { background: var(--gray-100); }
   &:disabled { cursor: not-allowed; }
 }
-.parameters, .tool-add, .mic { color: var(--gray-500); }
+.parameters, .tool-add { color: var(--gray-500); }
 .send-button {
   width: 28px;
   padding: 0;

@@ -50,6 +50,8 @@ uv run --locked --group test pytest \
     test/integration/api/test_dashboard_usage.py \
     test/integration/api/test_scheduled_agent_history.py \
     test/integration/api/test_sandbox_runner_health.py \
+    test/integration/api/test_archive_management.py \
+    test/integration/api/test_workspace_deliverables_api.py \
     test/integration/services/test_app_initialization.py \
     test/integration/services/test_schema_migration_version.py \
     test/integration/services/test_legacy_v073_schema.py \

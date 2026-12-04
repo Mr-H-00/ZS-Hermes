@@ -46,6 +46,7 @@ class Session(Base):
     agent_id = Column(String(64), index=True, nullable=False, comment="Agent slug (agent_id)")
     title = Column(String(255), nullable=True, comment="Session title")
     status = Column(String(20), default="active", comment="Status: active/archived/deleted")
+    archived_at = Column(DateTime(timezone=True), nullable=True)
     queue_paused = Column(Boolean, nullable=False, default=False, server_default="false")
     is_pinned = Column(Boolean, default=False, nullable=False, index=True, comment="Is pinned to top")
     last_viewed_run_id = Column(String(64), nullable=True, comment="Latest top-level run id viewed by user")

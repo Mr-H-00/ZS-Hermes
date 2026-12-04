@@ -1,10 +1,14 @@
 """个人成果的持久化与用户可见性查询。"""
 
-from sqlalchemy import and_, func, not_, or_, select
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import and_, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from yuxi.modules.agents.models.sessions import Session
 from yuxi.modules.workspace.models import Deliverable
+from yuxi.shared.datetime import utc_now
 
 
 class DeliverableRepository:
@@ -17,7 +21,9 @@ class DeliverableRepository:
     async def get_for_user(self, deliverable_id: str, uid: str, *, app_id: str | None = None) -> Deliverable | None:
         """读取指定身份可见的成果，其他身份统一返回不存在。"""
         return await self.db.scalar(
-            select(Deliverable).where(Deliverable.id == deliverable_id, Deliverable.uid == uid, Deliverable.app_id == app_id)
+            select(Deliverable).where(
+                Deliverable.id == deliverable_id, Deliverable.uid == uid, Deliverable.app_id == app_id, Deliverable.deleted_at.is_(None)
+            )
         )
 
     async def get_publication(self, run_id: str, operation_id: str, source_path: str) -> Deliverable | None:
@@ -40,7 +46,12 @@ class DeliverableRepository:
         self, *, uid: str, query: str, file_type: str, page: int, page_size: int, app_id: str | None = None
     ) -> tuple[list[tuple[Deliverable, str | None]], int]:
         """按文件名与类型分页查询当前用户成果及来源对话标题。"""
-        predicates = [Deliverable.uid == uid, Deliverable.app_id == app_id]
+        predicates = [
+            Deliverable.uid == uid,
+            Deliverable.app_id == app_id,
+            Deliverable.archive_id.is_(None),
+            Deliverable.deleted_at.is_(None),
+        ]
         if query:
             predicates.append(Deliverable.name.icontains(query, autoescape=True))
         categories = {
@@ -79,3 +90,62 @@ class DeliverableRepository:
             .limit(page_size)
         )
         return list(rows.all()), int(total or 0)
+
+    # 用成果 ID 和用户 UID 归档 Web 成果，返回本轮归档标识。
+    async def archive_for_user(self, deliverable_id: str, uid: str, archive_id: UUID) -> UUID | None:
+        """原子归档并复用已经存在的归档标识。"""
+        return await self.db.scalar(
+            update(Deliverable)
+            .where(Deliverable.id == deliverable_id, Deliverable.uid == uid, Deliverable.app_id.is_(None), Deliverable.deleted_at.is_(None))
+            .values(
+                archive_id=func.coalesce(Deliverable.archive_id, archive_id), archived_at=func.coalesce(Deliverable.archived_at, utc_now())
+            )
+            .returning(Deliverable.archive_id)
+        )
+
+    # 按成果 ID、用户 UID 和归档标识撤销，返回目标是否仍与这次归档相符。
+    async def undo_archive_for_user(self, deliverable_id: str, uid: str, archive_id: UUID) -> bool:
+        """旧提示无法撤销更新的归档，已撤销时允许重试。"""
+        restored_id = await self.db.scalar(
+            update(Deliverable)
+            .where(
+                Deliverable.id == deliverable_id,
+                Deliverable.uid == uid,
+                Deliverable.app_id.is_(None),
+                Deliverable.deleted_at.is_(None),
+                or_(Deliverable.archive_id == archive_id, Deliverable.archive_id.is_(None)),
+            )
+            .values(archive_id=None, archived_at=None)
+            .returning(Deliverable.id)
+        )
+        return restored_id is not None
+
+    async def change_archive_for_user(self, *, deliverable_id: str, uid: str, archived_at: datetime, delete: bool) -> bool:
+        """更改匹配归档版本的成果记录，删除后交给 Worker 回收副本。"""
+        values = {"deleted_at": utc_now()} if delete else {"archive_id": None, "archived_at": None}
+        return (
+            await self.db.scalar(
+                update(Deliverable)
+                .where(
+                    Deliverable.id == deliverable_id,
+                    Deliverable.uid == uid,
+                    Deliverable.app_id.is_(None),
+                    Deliverable.deleted_at.is_(None),
+                    Deliverable.archived_at == archived_at,
+                )
+                .values(**values)
+                .returning(Deliverable.id)
+            )
+            is not None
+        )
+
+    async def lock_deleted_snapshots(self, *, limit: int) -> list[Deliverable]:
+        """锁定待回收的副本，允许其他 Worker 处理不同记录。"""
+        rows = await self.db.scalars(
+            select(Deliverable)
+            .where(Deliverable.deleted_at.is_not(None), Deliverable.saved_path.is_not(None))
+            .order_by(Deliverable.deleted_at, Deliverable.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        return list(rows)

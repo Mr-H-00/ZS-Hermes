@@ -152,7 +152,83 @@ test('成果下载保留服务端 UTF-8 文件名并释放下载 URL', async (t)
   assert.equal(state.downloadingIds.value.size, 0)
 })
 
-test('成果列表预览媒体与下载统一经过认证 API，不将凭据放入文件 URL', async (t) => {
+test('最后一页归档后撤销回到原页，提示在三秒后消失', async (t) => {
+  const ordered = Array.from({ length: 21 }, (_, i) => ({ id: `file-${i}`, name: `成果 ${i}.md` }))
+  const archived = new Map()
+  let sequence = 0
+  let commitArchive
+  let pendingRestore
+  let holdRestorePage = false
+  const { state } = await mountDeliverables(t, {
+    list: async ({ page, pageSize }) => {
+      const visible = ordered.filter(({ id }) => !archived.has(id))
+      const result = { items: visible.slice((page - 1) * pageSize, page * pageSize), total: visible.length }
+      if (holdRestorePage && page === 2) return new Promise((resolve) => { pendingRestore = () => resolve(result) })
+      return result
+    },
+    archive: (id) => new Promise((resolve) => {
+      commitArchive = () => {
+        const archiveId = `archive-${++sequence}`
+        archived.set(id, archiveId)
+        resolve({ archive_id: archiveId })
+      }
+    }),
+    undoArchive: async (id, archiveId) => {
+      assert.equal(archived.get(id), archiveId)
+      archived.delete(id)
+    }
+  })
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  await state.changePage(2)
+  const file = ordered[20]
+  const pending = state.archiveFile(file)
+  await state.archiveFile(file)
+  assert.deepEqual(state.items.value.map(({ id }) => id), [file.id])
+  assert.equal(state.archiveNotices.value.length, 0, '提交前不能显示归档成功')
+  commitArchive()
+  await pending
+  assert.equal(state.page.value, 1)
+  assert.equal(state.total.value, 20)
+  const [notice] = state.archiveNotices.value
+  assert.equal(notice.fileId, file.id)
+  holdRestorePage = true
+  const restoring = state.undoArchive(notice)
+  await Promise.resolve()
+  assert.equal(state.loading.value, true, '恢复另一页时隐藏上一页的归档按钮')
+  pendingRestore()
+  await restoring
+  holdRestorePage = false
+  assert.equal(state.page.value, 2)
+  assert.equal(state.total.value, 21)
+  assert.deepEqual(state.items.value.map(({ id }) => id), [file.id])
+  assert.equal(state.archiveNotices.value.length, 0)
+
+  const next = state.archiveFile(file)
+  commitArchive()
+  await next
+  t.mock.timers.tick(2999)
+  assert.equal(state.archiveNotices.value.length, 1)
+  t.mock.timers.tick(1)
+  assert.equal(state.archiveNotices.value.length, 0)
+  assert.equal(state.total.value, 20)
+  t.mock.timers.reset()
+})
+
+test('归档请求失败时保留可读文件并显示错误', async (t) => {
+  const file = { id: 'report', name: '报告.md' }
+  const { state } = await mountDeliverables(t, {
+    list: async () => ({ items: [file], total: 1 }),
+    archive: async () => { throw new Error('归档暂时失败') }
+  })
+  await state.load()
+  await state.archiveFile(file)
+  assert.deepEqual(state.items.value, [file])
+  assert.equal(state.archiveNotices.value.length, 0)
+  assert.equal(state.changingArchiveIds.value.size, 0)
+  assert.equal(message.error.mock.calls[0].arguments[0], '归档暂时失败')
+})
+
+test('成果列表文件读取与归档统一经过认证 API，凭据留在请求头', async (t) => {
   const server = await createTestServer({ server: { middlewareMode: true }, appType: 'custom' })
   t.after(() => server.close())
   const { configureApiAuth } = await server.ssrLoadModule('/src/apis/auth_context.js')
@@ -160,6 +236,8 @@ test('成果列表预览媒体与下载统一经过认证 API，不将凭据放�
   const requests = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests.push({ url, options })
+    if (url.endsWith('/archive/undo')) return new Response(null, { status: 204, headers: { 'content-type': 'application/json' } })
+    if (url.endsWith('/archive')) return Response.json({ archive_id: 'fixture-archive' })
     return new Response(JSON.stringify({ items: [], total: 0, page: 2, page_size: 20 }), { headers: { 'content-type': 'application/json' } })
   })
   const { deliverablesApi } = await server.ssrLoadModule('/src/apis/deliverables_api.js')
@@ -167,6 +245,8 @@ test('成果列表预览媒体与下载统一经过认证 API，不将凭据放�
   await deliverablesApi.preview('saved/id')
   await deliverablesApi.content('saved/id')
   await deliverablesApi.download('saved/id')
+  const archive = await deliverablesApi.archive('saved/id')
+  await deliverablesApi.undoArchive('saved/id', archive.archive_id)
   const search = new URL(requests[0].url, 'http://yuxi.local').searchParams
   assert.equal(search.get('query'), '报告')
   assert.equal(search.get('file_type'), 'document')
@@ -174,8 +254,13 @@ test('成果列表预览媒体与下载统一经过认证 API，不将凭据放�
   assert.deepEqual(requests.slice(1).map(({ url }) => url), [
     '/api/workspace/deliverables/saved%2Fid/preview',
     '/api/workspace/deliverables/saved%2Fid/content',
-    '/api/workspace/deliverables/saved%2Fid/download'
+    '/api/workspace/deliverables/saved%2Fid/download',
+    '/api/workspace/deliverables/saved%2Fid/archive',
+    '/api/workspace/deliverables/saved%2Fid/archive/undo'
   ])
+  assert.equal(requests[4].options.method, 'POST')
+  assert.equal(requests[5].options.method, 'POST')
+  assert.deepEqual(JSON.parse(requests[5].options.body), { archive_id: 'fixture-archive' })
   for (const { url, options } of requests) {
     assert.equal(options.headers.Authorization, 'Bearer fixture-token')
     assert.equal(url.includes('fixture-token'), false)

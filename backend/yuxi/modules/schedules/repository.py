@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from yuxi.modules.agents.models.inputs import AgentInput
 from yuxi.modules.agents.models.runs import AgentRun
+from yuxi.modules.agents.models.sessions import Session
 from yuxi.modules.agents.models.turns import AgentTurn
 from yuxi.modules.identity.models import User
 from yuxi.modules.schedules.models import ScheduledAgentJob, ScheduledAgentRun
@@ -24,7 +25,7 @@ class ScheduledAgentRepository:
     async def list_jobs(self, uid: str) -> list[ScheduledAgentJob]:
         result = await self.db.execute(
             select(ScheduledAgentJob)
-            .where(ScheduledAgentJob.uid == str(uid), ScheduledAgentJob.deleted_at.is_(None))
+            .where(ScheduledAgentJob.uid == str(uid), ScheduledAgentJob.deleted_at.is_(None), ScheduledAgentJob.archived_at.is_(None))
             .order_by(ScheduledAgentJob.created_at.desc(), ScheduledAgentJob.id.desc())
         )
         return list(result.scalars().all())
@@ -36,6 +37,7 @@ class ScheduledAgentRepository:
         *,
         lock: bool = False,
         include_deleted: bool = False,
+        include_archived: bool = False,
     ) -> ScheduledAgentJob | None:
         stmt = select(ScheduledAgentJob).where(
             ScheduledAgentJob.id == job_id,
@@ -43,8 +45,10 @@ class ScheduledAgentRepository:
         )
         if not include_deleted:
             stmt = stmt.where(ScheduledAgentJob.deleted_at.is_(None))
+        if not include_archived:
+            stmt = stmt.where(ScheduledAgentJob.archived_at.is_(None))
         if lock:
-            stmt = stmt.with_for_update()
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return await self.db.scalar(stmt)
 
     async def get_job_by_creation_request(
@@ -70,7 +74,7 @@ class ScheduledAgentRepository:
         job_ids: list[str],
         uid: str,
         limit_per_job: int,
-    ) -> list[tuple[ScheduledAgentRun, AgentInput | None, AgentRun | None]]:
+    ) -> list[tuple[ScheduledAgentRun, AgentInput | None, AgentRun | None, bool]]:
         """批量读取最近触发记录及其 Input 和当前顶层 Run。"""
         if not job_ids:
             return []
@@ -88,12 +92,13 @@ class ScheduledAgentRepository:
             .subquery()
         )
         result = await self.db.execute(
-            select(ScheduledAgentRun, AgentInput, AgentRun)
+            select(ScheduledAgentRun, AgentInput, AgentRun, Session.thread_id.is_not(None))
             .join(ranked_runs, ranked_runs.c.scheduled_run_id == ScheduledAgentRun.id)
             .join(ScheduledAgentJob, ScheduledAgentJob.id == ScheduledAgentRun.job_id)
             .outerjoin(AgentInput, AgentInput.id == ScheduledAgentRun.input_id)
             .outerjoin(AgentTurn, AgentTurn.id == AgentInput.turn_id)
             .outerjoin(AgentRun, AgentRun.id == AgentTurn.current_run_id)
+            .outerjoin(Session, _visible_occurrence_thread())
             .where(
                 ScheduledAgentRun.job_id.in_(job_ids),
                 ScheduledAgentJob.uid == str(uid),
@@ -109,7 +114,7 @@ class ScheduledAgentRepository:
 
     async def list_run_history(
         self, job_id: str, uid: str, *, limit: int, offset: int
-    ) -> tuple[list[tuple[ScheduledAgentRun, AgentInput | None, AgentRun | None]], int]:
+    ) -> tuple[list[tuple[ScheduledAgentRun, AgentInput | None, AgentRun | None, bool]], int]:
         """在任务归属边界内分页读取全部触发记录和当前执行事实。"""
         conditions = (
             ScheduledAgentRun.job_id == job_id,
@@ -122,11 +127,12 @@ class ScheduledAgentRepository:
             .where(*conditions)
         )
         result = await self.db.execute(
-            select(ScheduledAgentRun, AgentInput, AgentRun)
+            select(ScheduledAgentRun, AgentInput, AgentRun, Session.thread_id.is_not(None))
             .join(ScheduledAgentJob, ScheduledAgentJob.id == ScheduledAgentRun.job_id)
             .outerjoin(AgentInput, AgentInput.id == ScheduledAgentRun.input_id)
             .outerjoin(AgentTurn, AgentTurn.id == AgentInput.turn_id)
             .outerjoin(AgentRun, AgentRun.id == AgentTurn.current_run_id)
+            .outerjoin(Session, _visible_occurrence_thread())
             .where(*conditions)
             .order_by(ScheduledAgentRun.scheduled_for.desc(), ScheduledAgentRun.id.desc())
             .limit(limit)
@@ -155,6 +161,7 @@ class ScheduledAgentRepository:
                 User.is_deleted == 0,
                 ScheduledAgentJob.enabled.is_(True),
                 ScheduledAgentJob.deleted_at.is_(None),
+                ScheduledAgentJob.archived_at.is_(None),
                 ScheduledAgentJob.next_run_at <= now,
             )
             .order_by(ScheduledAgentJob.next_run_at.asc(), ScheduledAgentJob.id.asc())
@@ -198,6 +205,32 @@ class ScheduledAgentRepository:
         await self.db.flush()
         return run
 
+    async def retire_automatic_dispatches(self, job: ScheduledAgentJob) -> None:
+        """归档时取消未接收的自动触发，恢复已持久接收的触发事实。"""
+        received = (
+            select(AgentInput.id)
+            .where(
+                AgentInput.thread_id == ScheduledAgentRun.thread_id,
+                AgentInput.external_id == ScheduledAgentRun.id,
+                AgentInput.uid == job.uid,
+                AgentInput.source == "scheduled_agent",
+            )
+            .scalar_subquery()
+        )
+        await self.db.execute(
+            update(ScheduledAgentRun)
+            .where(
+                ScheduledAgentRun.job_id == job.id,
+                ScheduledAgentRun.trigger == "scheduled",
+                ScheduledAgentRun.status == "dispatching",
+            )
+            .values(
+                input_id=func.coalesce(received, ScheduledAgentRun.input_id),
+                status=case((received.is_not(None), "submitted"), else_="cancelled"),
+                error_message=case((received.is_(None), "任务已归档")),
+            )
+        )
+
     async def get_run(self, run_id: str) -> ScheduledAgentRun | None:
         """按稳定 ID 读取一次触发意图。"""
         return await self.db.get(ScheduledAgentRun, run_id)
@@ -225,3 +258,13 @@ class ScheduledAgentRepository:
 async def delete_user_schedules(db: AsyncSession, *, uid: str) -> None:
     """账号删除事务移除其任务定义，历史由外键级联清理。"""
     await db.execute(delete(ScheduledAgentJob).where(ScheduledAgentJob.uid == uid))
+
+
+def _visible_occurrence_thread():
+    """限定可打开的 Web 对话，保留已删除对话的运行事实。"""
+    return and_(
+        Session.thread_id == ScheduledAgentRun.thread_id,
+        Session.uid == ScheduledAgentJob.uid,
+        Session.app_id.is_(None),
+        Session.status.in_(("active", "archived")),
+    )

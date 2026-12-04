@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import { Pause, Play, Plus, RefreshCw, Trash2, X, Zap } from '@lucide/vue'
+import { Archive, Pause, Play, Plus, RefreshCw, Trash2, X, Zap } from '@lucide/vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import { scheduledAgentApi } from '@/apis/scheduled_agent_api'
@@ -190,6 +190,11 @@ async function runNow(job) {
   }
 }
 
+async function archiveJob(job) {
+  const result = await runAction(job, () => scheduledAgentApi.archive(job.id), '归档定时任务失败')
+  if (result) message.success('已归档定时任务')
+}
+
 function remove(job) {
   Modal.confirm({
     title: '删除定时任务？',
@@ -219,7 +224,7 @@ watch([searchQuery, statusFilter], () => {
   if (!filteredJobs.value.some((job) => job.id === selectedJob.value.id)) void closeDetail()
 })
 
-onMounted(async () => {
+onActivated(async () => {
   if (!agentStore.isInitialized) await agentStore.initialize()
   await load()
 })
@@ -329,6 +334,14 @@ defineExpose({ beforeLeave: flushAutoSave, loading, saving })
                   <Pause v-if="selectedJob.enabled" :size="15" aria-hidden="true" />
                   <Play v-else :size="15" aria-hidden="true" />
                   {{ selectedJob.enabled ? '暂停' : '恢复' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="Boolean(activeActionId)"
+                  @click="archiveJob(selectedJob)"
+                >
+                  <Archive :size="15" aria-hidden="true" />
+                  归档
                 </button>
                 <button
                   type="button"

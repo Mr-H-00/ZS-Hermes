@@ -16,7 +16,7 @@
         :options="fileTypes"
         @change="search"
       />
-      <a-button class="deliverables-refresh lucide-icon-btn" :loading="loading" @click="load">
+      <a-button class="deliverables-refresh lucide-icon-btn" :loading="loading" @click="load()">
         <template #icon><RefreshCw :size="16" /></template>
         刷新
       </a-button>
@@ -24,7 +24,7 @@
     <p class="deliverables-description">对话中交付的文件会自动保存到这里，方便随时查看和下载。</p>
 
     <a-alert v-if="error" type="error" :message="error" show-icon>
-      <template #action><a-button size="small" @click="load">重试</a-button></template>
+      <template #action><a-button size="small" @click="load()">重试</a-button></template>
     </a-alert>
     <div v-else-if="loading" class="deliverables-state" role="status">
       <a-spin />
@@ -65,6 +65,9 @@
             <a-button type="text" class="lucide-icon-btn" :aria-label="`下载 ${file.name}`" :loading="downloadingIds.has(file.id)" @click="download(file)">
               <template #icon><Download :size="16" /></template>
             </a-button>
+            <a-button type="text" class="lucide-icon-btn" :aria-label="`归档 ${file.name}`" :loading="changingArchiveIds.has(file.id)" @click="archiveFile(file)">
+              <template #icon><Archive :size="16" /></template>归档
+            </a-button>
           </td>
         </tr></tbody>
       </table>
@@ -79,6 +82,19 @@
       :disabled="loading"
       @change="changePage"
     />
+
+    <Teleport to="body">
+      <div class="archive-notices" aria-live="polite">
+        <div v-for="notice in archiveNotices" :key="notice.archiveId" class="archive-notice">
+          <Archive :size="17" aria-hidden="true" />
+          <span>已归档的文件</span>
+          <button type="button" class="archive-notice-undo" :disabled="changingArchiveIds.has(notice.fileId)" @click="undoArchive(notice)">撤销</button>
+          <button type="button" class="archive-notice-close" aria-label="关闭提示" @click="dismissArchiveNotice(notice.archiveId)">
+            <X :size="15" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </Teleport>
 
     <a-modal
       :open="Boolean(selectedFile)"
@@ -117,7 +133,7 @@
 import { onActivated, onDeactivated, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { ArrowUpRight, Download, Files, RefreshCw } from '@lucide/vue'
+import { Archive, ArrowUpRight, Download, Files, RefreshCw, X } from '@lucide/vue'
 import { deliverablesApi } from '@/apis/deliverables_api'
 import AgentFilePreview from '@/modules/session/ui/workspace/AgentFilePreview.vue'
 import FileTypeIcon from '@/shared/ui/FileTypeIcon.vue'
@@ -144,21 +160,30 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref('')
 const downloadingIds = ref(new Set())
+const changingArchiveIds = ref(new Set())
+const archiveNotices = ref([])
 const selectedFile = ref(null)
 const previewFile = ref(null)
 const previewLoading = ref(false)
 const previewError = ref('')
 let listRequest = 0
+let viewRevision = 0
 let previewRequest = 0
+let disposed = false
 
 /** 按服务端分页读取本人已保存的成果，忽略过时请求。 */
-const load = async () => {
+const load = async ({ keepRows = false } = {}) => {
   const request = ++listRequest
-  loading.value = true
+  if (!keepRows) loading.value = true
   error.value = ''
   try {
     const result = await deliverablesApi.list({ query: appliedQuery.value, fileType: fileType.value, page: page.value, pageSize })
     if (request !== listRequest) return
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
+    if (page.value > lastPage) {
+      page.value = lastPage
+      return load()
+    }
     items.value = result.items
     total.value = result.total
   } catch (cause) {
@@ -173,6 +198,7 @@ const load = async () => {
 
 /** 应用搜索或分类时回到第一页。 */
 const search = () => {
+  viewRevision++
   appliedQuery.value = query.value.trim()
   page.value = 1
   return load()
@@ -180,8 +206,63 @@ const search = () => {
 
 /** 翻页后读取对应成果。 */
 const changePage = (value) => {
+  viewRevision++
   page.value = value
   return load()
+}
+
+/** 关闭指定归档提示并清除自动关闭计时。 */
+const dismissArchiveNotice = (archiveId) => {
+  const index = archiveNotices.value.findIndex((notice) => notice.archiveId === archiveId)
+  if (index === -1) return
+  clearTimeout(archiveNotices.value[index].timer)
+  archiveNotices.value.splice(index, 1)
+}
+
+/** 归档提交成功后展示可撤销提示，并刷新当前列表。 */
+const archiveFile = async (file) => {
+  if (changingArchiveIds.value.has(file.id)) return
+  const originalPage = page.value
+  const revision = viewRevision
+  changingArchiveIds.value.add(file.id)
+  try {
+    const { archive_id: archiveId } = await deliverablesApi.archive(file.id)
+    if (disposed) return
+    const remaining = items.value.filter((item) => item.id !== file.id)
+    total.value -= items.value.length - remaining.length
+    items.value = remaining
+    archiveNotices.value.push({
+      fileId: file.id, archiveId, originalPage, revision,
+      timer: setTimeout(() => dismissArchiveNotice(archiveId), 3000)
+    })
+  } catch (cause) {
+    if (!disposed) message.error(cause?.message || '归档成果失败')
+  } finally {
+    changingArchiveIds.value.delete(file.id)
+  }
+  if (!disposed) return load({ keepRows: true })
+}
+
+/** 撤销后按原排序刷新。列表条件未切换时回到归档前的页码。 */
+const undoArchive = async (notice) => {
+  const { fileId, archiveId, originalPage, revision } = notice
+  if (changingArchiveIds.value.has(fileId)) return
+  let keepRows = true
+  changingArchiveIds.value.add(fileId)
+  try {
+    await deliverablesApi.undoArchive(fileId, archiveId)
+    if (disposed) return
+    dismissArchiveNotice(archiveId)
+    if (revision === viewRevision && page.value !== originalPage) {
+      page.value = originalPage
+      keepRows = false
+    }
+  } catch (cause) {
+    if (!disposed) message.error(cause?.message || '撤销归档失败')
+  } finally {
+    changingArchiveIds.value.delete(fileId)
+  }
+  if (!disposed) return load({ keepRows })
 }
 
 /** 关闭预览时释放认证读取产生的临时 URL。 */
@@ -248,7 +329,12 @@ const download = async (file) => {
 
 onActivated(load)
 onDeactivated(closePreview)
-onUnmounted(() => { listRequest++; closePreview() })
+onUnmounted(() => {
+  disposed = true
+  listRequest++
+  closePreview()
+  for (const { timer } of archiveNotices.value) clearTimeout(timer)
+})
 </script>
 
 <style scoped lang="less">
@@ -274,8 +360,52 @@ onUnmounted(() => { listRequest++; closePreview() })
 .deliverable-name:hover, .deliverable-source:hover { color: var(--main-color); }
 .deliverable-source { max-width: 240px; gap: 4px; color: var(--color-text-secondary); font-size: 12px; }
 .deliverable-meta { color: var(--color-text-secondary); white-space: nowrap; }
-.deliverable-actions { text-align: right; }
+.deliverable-actions { text-align: right; white-space: nowrap; }
 .deliverables-pagination { margin-top: 20px; display: flex; justify-content: flex-end; }
+.archive-notices {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 1060;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.archive-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  background: var(--gray-25);
+  border: 1px solid var(--gray-150);
+  border-radius: 14px;
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.archive-notice button { border: 0; font: inherit; cursor: pointer; }
+.archive-notice-undo {
+  padding: 4px 12px;
+  background: var(--gray-900);
+  border-radius: 999px;
+  color: var(--gray-0);
+}
+.archive-notice-undo:hover { background: var(--gray-800); }
+.archive-notice-undo:disabled { opacity: 0.55; cursor: default; }
+.archive-notice-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.archive-notice-close:hover { background: var(--gray-100); }
 .deliverable-media { display: block; width: 100%; max-height: calc(100% - 48px); background: var(--gray-25); }
 .media-download { margin-top: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

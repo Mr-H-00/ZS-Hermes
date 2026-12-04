@@ -54,6 +54,7 @@ class ScheduledAgentJob(Base):
     cron_expression = Column(String(100), nullable=False)
     timezone = Column(String(64), nullable=False)
     enabled = Column(Boolean, nullable=False, default=True)
+    archived_at = Column(DateTime(timezone=True), nullable=True)
     deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
     next_run_at = Column(DateTime(timezone=True), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

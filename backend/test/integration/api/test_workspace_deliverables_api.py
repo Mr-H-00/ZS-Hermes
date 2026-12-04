@@ -17,11 +17,19 @@ from fastapi import FastAPI
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from test.integration.support.postgres_schema import remove_archive_management_columns, scoped_manager
 from yuxi.api.dependencies.auth import get_db
 from yuxi.api.errors import domain_error_handler
+from yuxi.api.routers.archives import archives
+from yuxi.api.routers.public_v1.agents.capabilities import router as capabilities_router
+from yuxi.api.routers.public_v1.agents.threads import router as threads_router
+from yuxi.api.routers.schedules import scheduled_agents
 from yuxi.api.routers.workspace.deliverables import deliverables
 from yuxi.infrastructure.postgres.base import BusinessBase
 from yuxi.infrastructure.postgres.models import load_models
+from yuxi.infrastructure.postgres.schema import get_schema_versions
+from yuxi.migrations.schema import create_schema_version_table, record_schema_version
+from yuxi.migrations.workspace_deliverables import upgrade_workspace_deliverables_schema
 from yuxi.modules.agents.models.runs import AgentRun
 from yuxi.modules.agents.models.sessions import Session
 from yuxi.modules.agents.models.turns import AgentTurn
@@ -108,6 +116,10 @@ async def deliverables_env(monkeypatch, tmp_path):
     app = FastAPI()
     app.add_exception_handler(DomainError, domain_error_handler)
     app.include_router(deliverables, prefix="/api")
+    app.include_router(archives, prefix="/api")
+    app.include_router(scheduled_agents, prefix="/api")
+    app.include_router(capabilities_router, prefix="/api/v1/agents")
+    app.include_router(threads_router, prefix="/api/v1/agents")
     app.dependency_overrides[get_db] = isolated_db
     config = uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error", lifespan="off")
     listener = config.bind_socket()
@@ -120,7 +132,7 @@ async def deliverables_env(monkeypatch, tmp_path):
                     await task
                 await asyncio.sleep(0.02)
         async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{listener.getsockname()[1]}", timeout=10) as client:
-            yield {"client": client, "db": factory, "headers": headers}
+            yield {"client": client, "db": factory, "engine": engine, "headers": headers}
     finally:
         server.should_exit = True
         await task
@@ -267,6 +279,9 @@ async def test_http_list_filters_pagination_and_uid_app_visibility(deliverables_
         for endpoint in ("preview", "download", "content"):
             denied = await client.get(f"{BASE}/{item.id}/{endpoint}", headers=headers)
             assert denied.status_code == 404, denied.text
+        archive_path = f"{BASE}/{item.id}/archive"
+        assert (await client.post(archive_path, headers=headers)).status_code == 404
+        assert (await client.post(f"{archive_path}/undo", headers=headers, json={"archive_id": str(uuid.uuid4())})).status_code == 404
     for path in (BASE, f"{BASE}/{own.id}/download", f"{BASE}/{own.id}/content", f"{BASE}/{own.id}/preview"):
         assert (await client.get(path)).status_code == 401
     for params in ({"page": 0}, {"page_size": 101}, {"file_type": "unknown"}):
@@ -290,6 +305,116 @@ async def test_http_list_filters_pagination_and_uid_app_visibility(deliverables_
         await db.commit()
     api_response = await client.get(BASE, headers={"Authorization": f"Bearer {secret}"})
     assert api_response.status_code == 403, api_response.text
+    archive_path = f"{BASE}/{own.id}/archive"
+    assert (await client.post(archive_path)).status_code == 401
+    assert (await client.post(f"{archive_path}/undo", json={"archive_id": str(uuid.uuid4())})).status_code == 401
+    key_headers = {"Authorization": f"Bearer {secret}"}
+    assert (await client.post(archive_path, headers=key_headers)).status_code == 403
+    assert (await client.post(f"{archive_path}/undo", headers=key_headers, json={"archive_id": str(uuid.uuid4())})).status_code == 403
+
+
+# deliverables_env 提供独立的 HTTP 与数据库，直接验证归档、撤销和两条文件读取链路。
+async def test_archive_and_undo_preserve_order_snapshot_and_thread_file(deliverables_env):
+    """服务端只更新归档标识，旧撤销不能改变下一轮归档。"""
+    env = deliverables_env
+    await publish(env, name="old-notes.md")
+    item = await publish(env, name="middle-notes.md", content=b"# Saved copy\n", operation="save-middle")
+    await publish(env, name="new-notes.md", operation="save-new")
+    source_bytes = b"# Conversation file\n"
+    (user_workspace_dir("alice") / "projects/20261116/000000/middle-notes.md").write_bytes(source_bytes)
+
+    client, headers = env["client"], env["headers"]["alice"]
+    params = {"query": "notes", "file_type": "document"}
+    original = (await client.get(BASE, headers=headers, params=params)).json()
+    assert [row["name"] for row in original["items"]] == ["new-notes.md", "middle-notes.md", "old-notes.md"]
+
+    archive_path = f"{BASE}/{item.id}/archive"
+    undo_path = f"{archive_path}/undo"
+    archived, duplicate = await asyncio.gather(
+        client.post(archive_path, headers=headers),
+        client.post(archive_path, headers=headers),
+    )
+    assert archived.status_code == duplicate.status_code == 200
+    assert archived.json() == duplicate.json()
+    hidden = (await client.get(BASE, headers=headers, params=params)).json()
+    assert hidden["total"] == 2
+    assert hidden["items"] == [original["items"][0], original["items"][2]]
+    async with env["db"]() as db:
+        persisted = await db.get(Deliverable, item.id)
+        assert str(persisted.archive_id) == archived.json()["archive_id"]
+        assert (persisted.created_at, persisted.saved_path) == (item.created_at, item.saved_path)
+    saved_file = await client.get(f"{BASE}/{item.id}/download", headers=headers)
+    assert saved_file.status_code == 200
+    assert saved_file.content == b"# Saved copy\n"
+    preview = await client.get(f"{BASE}/{item.id}/preview", headers=headers)
+    assert preview.json()["content"] == "# Saved copy\n"
+    thread_file = await client.get(
+        f"/api/v1/agents/sessions/{item.thread_id}/artifacts{item.source_path}", headers=headers, params={"download": "true"}
+    )
+    assert thread_file.status_code == 200, thread_file.text
+    assert thread_file.content == source_bytes
+
+    for _ in range(2):
+        undone = await client.post(undo_path, headers=headers, json=archived.json())
+        assert undone.status_code == 204 and not undone.content
+        assert "content-type" not in undone.headers
+    restored = (await client.get(BASE, headers=headers, params=params)).json()
+    assert restored == original
+
+    next_archive = await client.post(archive_path, headers=headers)
+    assert next_archive.status_code == 200
+    assert next_archive.json() != archived.json()
+    rejected = await client.post(undo_path, headers=headers, json=archived.json())
+    assert rejected.status_code == 404
+    assert (await client.post(undo_path, headers=headers, json={"archive_id": "invalid"})).status_code == 422
+    assert (await client.get(BASE, headers=headers, params=params)).json() == hidden
+    async with env["db"]() as db:
+        assert str((await db.get(Deliverable, item.id)).archive_id) == next_archive.json()["archive_id"]
+
+
+# deliverables_env 提供真实副本，business 指定待升级版本。
+@pytest.mark.parametrize("business", [4, 5])
+async def test_archive_schema_upgrade_preserves_existing_deliverable(deliverables_env, business):
+    """旧成果保留可见性、生成时间和字节，重跑迁移保留归档。"""
+    env = deliverables_env
+    item = await publish(env, content=b"Retained bytes")
+    client, headers = env["client"], env["headers"]["alice"]
+    original = (await client.get(BASE, headers=headers)).json()
+    if business == 5:
+        response = await client.post(f"{BASE}/{item.id}/archive", headers=headers)
+        assert response.status_code == 200
+    manager = scoped_manager(env["engine"])
+    await create_schema_version_table(manager)
+    async with env["engine"].begin() as connection:
+        await remove_archive_management_columns(connection)
+        await connection.execute(
+            text("ALTER TABLE workspace_deliverables DROP COLUMN archived_at, DROP COLUMN deleted_at, ALTER COLUMN saved_path SET NOT NULL")
+        )
+        if business == 4:
+            await connection.execute(text("ALTER TABLE workspace_deliverables DROP COLUMN archive_id"))
+        await connection.execute(text("UPDATE sessions SET status = 'archived' WHERE thread_id = 'scope-0'"))
+    await record_schema_version(manager, "business", business)
+    await record_schema_version(manager, "knowledge", 3)
+
+    await upgrade_workspace_deliverables_schema(manager)
+    assert await get_schema_versions(manager) == {"business": 6, "knowledge": 3}
+    restored_list = (await client.get(BASE, headers=headers)).json()
+    if business == 4:
+        assert restored_list == original
+    else:
+        assert restored_list["total"] == 0
+        async with env["db"]() as db:
+            assert str((await db.get(Deliverable, item.id)).archive_id) == response.json()["archive_id"]
+    assert (await client.get(f"{BASE}/{item.id}/download", headers=headers)).content == b"Retained bytes"
+    archived = await client.post(f"{BASE}/{item.id}/archive", headers=headers)
+    assert archived.status_code == 200
+    await upgrade_workspace_deliverables_schema(manager)
+    assert (await client.get(BASE, headers=headers)).json()["total"] == 0
+    async with env["db"]() as db:
+        assert str((await db.get(Deliverable, item.id)).archive_id) == archived.json()["archive_id"]
+    entries = (await client.get("/api/archives", headers=headers)).json()["items"]
+    assert {(entry["kind"], entry["id"]) for entry in entries} == {("thread", item.thread_id), ("deliverable", item.id)}
+    assert (await client.get("/api/archives/retention", headers=headers)).json() == {"days": None}
 
 
 async def test_publish_rejects_wrong_owner_and_source_symlink_without_metadata(deliverables_env):

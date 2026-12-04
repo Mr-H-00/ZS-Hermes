@@ -1,16 +1,29 @@
-"""个人成果的 Web 列表、预览与下载路由。"""
+"""个人成果的 Web 列表、文件读取与归档路由。"""
 
 from typing import Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from yuxi.api.dependencies.auth import get_db, get_required_user
 from yuxi.api.responses.files import render_file_result
 from yuxi.modules.identity.models import User
-from yuxi.modules.workspace.services.deliverables import list_deliverables, read_deliverable
+from yuxi.modules.workspace.services.deliverables import (
+    archive_deliverable,
+    list_deliverables,
+    read_deliverable,
+    undo_deliverable_archive,
+)
 
 deliverables = APIRouter(prefix="/workspace/deliverables", tags=["workspace"])
+
+
+class DeliverableArchive(BaseModel):
+    """归档操作标识，撤销请求使用同一标识。"""
+
+    archive_id: UUID
 
 
 async def require_web_deliverables_user(request: Request, user: User = Depends(get_required_user)) -> User:
@@ -31,6 +44,28 @@ async def get_deliverables(
 ):
     """分页读取当前用户已自动保存的成果。"""
     return await list_deliverables(uid=str(current_user.uid), query=query, file_type=file_type, page=page, page_size=page_size, db=db)
+
+
+@deliverables.post("/{deliverable_id}/archive")
+async def archive_saved_deliverable(
+    deliverable_id: str,
+    current_user: User = Depends(require_web_deliverables_user),
+    db: AsyncSession = Depends(get_db),
+) -> DeliverableArchive:
+    """按 Web 用户及成果 ID 归档，返回本轮标识。"""
+    archive_id = await archive_deliverable(deliverable_id=deliverable_id, uid=str(current_user.uid), db=db)
+    return DeliverableArchive(archive_id=archive_id)
+
+
+@deliverables.post("/{deliverable_id}/archive/undo", status_code=204, response_class=Response)
+async def undo_saved_deliverable_archive(
+    deliverable_id: str,
+    body: DeliverableArchive,
+    current_user: User = Depends(require_web_deliverables_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """按 Web 用户及归档标识撤销，提交后返回空响应。"""
+    await undo_deliverable_archive(deliverable_id=deliverable_id, uid=str(current_user.uid), archive_id=body.archive_id, db=db)
 
 
 @deliverables.get("/{deliverable_id}/preview")

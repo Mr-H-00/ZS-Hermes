@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from yuxi.api.dependencies.auth import get_db, get_required_user
+from yuxi.api.dependencies.auth import get_db, get_required_user, get_required_web_user
 from yuxi.modules.identity.models import User
 from yuxi.modules.schedules.service import (
+    archive_scheduled_job,
     create_scheduled_job,
     delete_scheduled_job,
     list_scheduled_job_history,
@@ -134,6 +135,14 @@ async def run_now(
     if result is None:
         raise HTTPException(status_code=404, detail="定时任务不存在")
     return result
+
+
+@scheduled_agents.post("/{job_id}/archive")
+async def archive_job(job_id: str, current_user: User = Depends(get_required_web_user), db: AsyncSession = Depends(get_db)):
+    """归档当前 Web 用户的定时任务。"""
+    if not await archive_scheduled_job(job_id=job_id, uid=str(current_user.uid), db=db):
+        raise HTTPException(status_code=404, detail="定时任务不存在")
+    return {"archived": True}
 
 
 @scheduled_agents.delete("/{job_id}")

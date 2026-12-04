@@ -174,7 +174,7 @@ async def test_claim_concurrency_coalesce_and_soft_delete_history():
             assert await repo.get_job(job_id, uid) is None
             assert await repo.get_job(job_id, uid, include_deleted=True) is not None
             runs = await repo.list_recent_runs([job_id], uid, 20)
-            assert manual_id in {run.id for run, _input, _agent_run in runs}
+            assert manual_id in {row[0].id for row in runs}
             submitted = next(row for row in runs if row[0].id == scheduled_run.id)
             assert submitted[1].id == input_item.id and submitted[2].id == agent_run.id
     finally:

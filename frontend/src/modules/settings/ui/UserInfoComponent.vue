@@ -81,6 +81,10 @@
             <span class="menu-text">主题：{{ themeStore.themeLabel }}</span>
           </a-menu-item>
           <a-menu-divider />
+          <a-menu-item key="archives" @click="router.push({ name: 'ArchivesComp' })">
+            <template #icon><Archive :size="16" /></template>
+            <span class="menu-text">归档管理</span>
+          </a-menu-item>
           <a-menu-item v-if="userStore.isSuperAdmin" key="debug" @click="infoStore.openDebugModal">
             <template #icon><Terminal :size="16" /></template>
             <span class="menu-text">调试面板（非生产环境）</span>
@@ -111,7 +115,7 @@ import { useUserStore } from '@/modules/identity'
 import { useInfoStore } from '@/modules/settings/model/info'
 import DebugComponent from '@/modules/settings/ui/DebugComponent.vue'
 import { message } from 'ant-design-vue'
-import { BookOpen, Sun, Moon, Monitor, LogOut, Settings, Terminal } from '@lucide/vue'
+import { Archive, BookOpen, Sun, Moon, Monitor, LogOut, Settings, Terminal } from '@lucide/vue'
 import { useThemeStore } from '@/shared/model/theme'
 import FallbackAvatar from '@/shared/ui/FallbackAvatar.vue'
 

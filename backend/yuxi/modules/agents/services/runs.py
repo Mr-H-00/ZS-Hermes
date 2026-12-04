@@ -10,6 +10,7 @@ from yuxi.modules.agents.repositories.runs import AgentRunRepository
 from yuxi.modules.agents.repositories.sessions import SessionRepository
 from yuxi.modules.agents.repositories.turn import AgentTurnRepository
 from yuxi.modules.agents.scope import ActorScope
+from yuxi.modules.agents.services.thread_access import require_thread
 from yuxi.shared.errors import ResourceNotFoundError
 
 
@@ -39,9 +40,7 @@ async def should_yield_for_steer(run_id: str) -> bool:
 
 async def get_run_snapshot(*, db: AsyncSession, scope: ActorScope, thread_id: str, run_id: str) -> dict:
     """按 Thread/Turn/APP 归属读取执行段及持久输出。"""
-    agent_session = await SessionRepository(db).get_session_by_thread_id(thread_id)
-    if agent_session is None or agent_session.uid != scope.uid or agent_session.app_id != scope.app_id:
-        raise ResourceNotFoundError("Run 不存在")
+    await require_thread(db=db, scope=scope, thread_id=thread_id)
     run = await AgentRunRepository(db).get_run(run_id)
     if run is None or run.uid != scope.uid or run.app_id != scope.app_id or run.thread_id != thread_id:
         raise ResourceNotFoundError("Run 不存在")

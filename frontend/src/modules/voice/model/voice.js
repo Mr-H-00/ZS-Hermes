@@ -47,9 +47,12 @@ export const useVoiceStore = defineStore('voice', () => {
   const voices = shallowRef([])
   const playback = shallowRef(null)
   const dictationOwner = shallowRef(null)
-  const dictationStopping = ref(false)
+  const dictationPhase = ref('idle')
+  const dictationSeconds = ref(0)
   const automaticallyRead = new Set()
   let recognizer
+  let recordingStartedAt
+  let recordingTimer
 
   const refreshVoices = () => {
     voices.value = synthesis?.getVoices() || []
@@ -122,9 +125,23 @@ export const useVoiceStore = defineStore('voice', () => {
   }
 
   function clearDictation() {
+    clearInterval(recordingTimer)
+    recordingStartedAt = undefined
     recognizer = null
     dictationOwner.value = null
-    dictationStopping.value = false
+    dictationPhase.value = 'idle'
+    dictationSeconds.value = 0
+  }
+
+  function updateDictationSeconds() {
+    dictationSeconds.value = Math.floor((performance.now() - recordingStartedAt) / 1000)
+  }
+
+  function finishRecording() {
+    if (recordingStartedAt !== undefined) updateDictationSeconds()
+    clearInterval(recordingTimer)
+    recordingStartedAt = undefined
+    dictationPhase.value = 'stopping'
   }
 
   /** 单次听写只提交最终文本，放弃后忽略浏览器的延迟事件。 */
@@ -134,6 +151,16 @@ export const useVoiceStore = defineStore('voice', () => {
     const recognition = new Recognition()
     recognizer = recognition
     dictationOwner.value = owner
+    dictationPhase.value = 'starting'
+    recognition.onaudiostart = () => {
+      if (recognizer !== recognition || dictationPhase.value !== 'starting') return
+      recordingStartedAt = performance.now()
+      dictationPhase.value = 'recording'
+      recordingTimer = setInterval(updateDictationSeconds, 1000)
+    }
+    recognition.onaudioend = () => {
+      if (recognizer === recognition) finishRecording()
+    }
     recognition.lang = preferences.value.recognitionLanguage
     recognition.continuous = false
     recognition.interimResults = false
@@ -165,8 +192,8 @@ export const useVoiceStore = defineStore('voice', () => {
   }
 
   function stopDictation(owner) {
-    if (dictationOwner.value !== owner || !recognizer || dictationStopping.value) return
-    dictationStopping.value = true
+    if (dictationOwner.value !== owner || !recognizer || dictationPhase.value === 'stopping') return
+    finishRecording()
     recognizer.stop()
   }
 
@@ -204,6 +231,6 @@ export const useVoiceStore = defineStore('voice', () => {
   return {
     preferences, savePreferences, voices, selectedVoice, automaticVoice,
     canRecognize, canSpeak, playback, speak, stopPlayback,
-    dictationOwner, dictationStopping, startDictation, stopDictation, cancelDictation, release
+    dictationOwner, dictationPhase, dictationSeconds, startDictation, stopDictation, cancelDictation, release
   }
 })

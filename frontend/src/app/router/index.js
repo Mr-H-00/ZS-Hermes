@@ -86,6 +86,18 @@ const router = createRouter({
       ]
     },
     {
+      path: '/archives',
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'ArchivesComp',
+          component: () => import('@/pages/ArchivesView.vue'),
+          meta: { keepAlive: false, requiresAuth: true }
+        }
+      ]
+    },
+    {
       path: '/dashboard',
       name: 'dashboard',
       component: AppLayout,

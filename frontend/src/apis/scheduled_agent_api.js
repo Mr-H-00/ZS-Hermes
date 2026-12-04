@@ -13,5 +13,6 @@ export const scheduledAgentApi = {
     }),
   runNow: (jobId, requestId) =>
     apiPost(`/api/scheduled-tasks/${jobId}/run-now`, { request_id: requestId }),
+  archive: (jobId) => apiPost(`/api/scheduled-tasks/${encodeURIComponent(jobId)}/archive`),
   remove: (jobId) => apiDelete(`/api/scheduled-tasks/${jobId}`)
 }

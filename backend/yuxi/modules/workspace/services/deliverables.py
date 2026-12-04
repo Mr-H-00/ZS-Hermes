@@ -1,4 +1,4 @@
-"""对话交付文件的自动归集与个人成果读取。"""
+"""对话交付文件的自动归集与个人成果管理。"""
 
 from __future__ import annotations
 
@@ -12,9 +12,11 @@ import uuid
 from pathlib import PurePosixPath
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from yuxi.infrastructure.file_preview import preview_too_large
 from yuxi.infrastructure.filesystem import await_io
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.infrastructure.office_conversion import OfficeConversionError
 from yuxi.modules.agents.repositories.runs import AgentRunRepository
 from yuxi.modules.agents.repositories.sessions import SessionRepository
@@ -175,6 +177,40 @@ async def list_deliverables(*, uid: str, query: str, file_type: str, page: int, 
         "page": page,
         "page_size": page_size,
     }
+
+
+# 通过成果 ID 和用户 UID 归档副本，返回用于撤销的归档标识。
+async def archive_deliverable(*, deliverable_id: str, uid: str, db: AsyncSession) -> uuid.UUID:
+    """提交个人成果的归档并保留原有文件与排序。"""
+    archive_id = await DeliverableRepository(db).archive_for_user(deliverable_id, uid, uuid.uuid4())
+    if archive_id is None:
+        raise ResourceNotFoundError("成果不存在")
+    await db.commit()
+    return archive_id
+
+
+# 用成果 ID、用户 UID 和本轮归档标识撤销，成功后直接返回。
+async def undo_deliverable_archive(*, deliverable_id: str, uid: str, archive_id: uuid.UUID, db: AsyncSession) -> None:
+    """仅撤销指定的归档并提交。"""
+    if not await DeliverableRepository(db).undo_archive_for_user(deliverable_id, uid, archive_id):
+        raise ResourceNotFoundError("成果不存在或归档状态已变更")
+    await db.commit()
+
+
+# 回收已提交删除的成果副本，成功后清除路径。失败保留路径供后续重试。
+async def purge_deleted_deliverable_snapshots(db: AsyncSession) -> None:
+    """在 Workspace 文件边界内回收独立副本。"""
+    for item in await DeliverableRepository(db).lock_deleted_snapshots(limit=50):
+        saved_directory = str(PurePosixPath(item.saved_path).parent)
+        try:
+            filesystem = Workspace.user_data(item.uid)
+            await await_io(asyncio.to_thread(filesystem.delete_authorized_path, saved_directory, root="/deliverables"))
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as error:
+            logger.warning(f"保留待回收的成果副本：{type(error).__name__}")
+            continue
+        item.saved_path = None
 
 
 async def read_deliverable(*, deliverable_id: str, uid: str, db, preview: bool = False, download: bool = False):

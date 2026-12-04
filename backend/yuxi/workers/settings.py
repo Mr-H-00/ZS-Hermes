@@ -13,6 +13,7 @@ from yuxi.infrastructure.worker_health import WORKER_HEALTH_INTERVAL_SECONDS, WO
 from yuxi.modules.agents.services.runner import MAX_RUN_TRIES, RUN_TIMEOUT_SECONDS, process_agent_run
 from yuxi.modules.background_jobs.dispatch import BACKGROUND_JOB_DEFAULT_TIMEOUT_SECONDS
 from yuxi.modules.extensions.mcp.oauth_service import cleanup_expired_mcp_oauth_attempts
+from yuxi.workers.archives import cleanup_archives
 from yuxi.workers.background_jobs import process_background_job
 
 
@@ -30,6 +31,7 @@ class WorkerSettings:
     ]
     cron_jobs = [
         cron(cleanup_expired_mcp_oauth_attempts, second=0, run_at_startup=True),
+        cron(cleanup_archives, minute=set(range(0, 60, 5)), second=30, run_at_startup=True),
     ]
     if knowledge_enabled():
         from yuxi.modules.knowledge.services.projection_cleanup import process_knowledge_projections

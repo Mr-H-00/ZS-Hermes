@@ -2,8 +2,9 @@
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
-from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
+from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema, remove_archive_management_columns
 from yuxi.infrastructure.postgres.models import load_models
 from yuxi.infrastructure.postgres.schema import get_schema_versions
 from yuxi.migrations.schema import create_schema_version_table, record_schema_version
@@ -21,6 +22,7 @@ async def previous_schema():
             for metadata in load_models():
                 tables = [table for table in metadata.sorted_tables if table.name != "workspace_deliverables"]
                 await conn.run_sync(lambda sync: metadata.create_all(sync, tables=tables))
+            await remove_archive_management_columns(conn)
             await conn.execute(
                 text(
                     "INSERT INTO users (username,uid,password_hash,role,login_failed_count,is_deleted) "
@@ -39,10 +41,11 @@ async def test_upgrade_preserves_existing_data_and_rerun(previous_schema):
     """重复升级保留用户，成果表、唯一发布约束与版本标记真实存在。"""
     await upgrade_workspace_deliverables_schema(previous_schema)
     await upgrade_workspace_deliverables_schema(previous_schema)
-    assert await get_schema_versions(previous_schema) == {"business": 4, "knowledge": 3}
+    assert await get_schema_versions(previous_schema) == {"business": 6, "knowledge": 3}
     async with previous_schema.async_engine.connect() as conn:
         assert await conn.scalar(text("SELECT password_hash FROM users WHERE uid='retained'")) == "unchanged"
         assert await conn.scalar(text("SELECT count(*) FROM workspace_deliverables")) == 0
+        await conn.execute(text("SELECT archive_id FROM workspace_deliverables"))
         constraints = set(
             (
                 await conn.execute(
@@ -58,7 +61,7 @@ async def test_upgrade_rejects_other_versions_without_writes(previous_schema, bu
     """未知结构不建表、不提升任何域版本。"""
     await record_schema_version(previous_schema, "business", business)
     await record_schema_version(previous_schema, "knowledge", knowledge)
-    with pytest.raises(RuntimeError, match="只支持 business=3/knowledge=3"):
+    with pytest.raises(RuntimeError, match="只支持 business=3、4 或 5/knowledge=3"):
         await upgrade_workspace_deliverables_schema(previous_schema)
     assert await get_schema_versions(previous_schema) == {"business": business, "knowledge": knowledge}
     async with previous_schema.async_engine.connect() as conn:
@@ -74,3 +77,14 @@ async def test_upgrade_rejects_unversioned_table_without_bumping_version(previou
     assert await get_schema_versions(previous_schema) == {"business": 3, "knowledge": 3}
     async with previous_schema.async_engine.connect() as conn:
         await conn.execute(text("SELECT sentinel FROM workspace_deliverables"))
+
+
+# previous_schema 提供独立数据库，验证不明归档列不会被登记为已升级。
+async def test_upgrade_rejects_unversioned_archive_column(previous_schema):
+    """4/3 库若已有不明归档列，DDL 失败后仍保留原版本。"""
+    await record_schema_version(previous_schema, "business", 4)
+    async with previous_schema.async_engine.begin() as conn:
+        await conn.execute(text("CREATE TABLE workspace_deliverables (archive_id text)"))
+    with pytest.raises(ProgrammingError, match="already exists"):
+        await upgrade_workspace_deliverables_schema(previous_schema)
+    assert await get_schema_versions(previous_schema) == {"business": 4, "knowledge": 3}

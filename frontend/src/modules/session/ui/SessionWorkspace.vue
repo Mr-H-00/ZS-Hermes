@@ -378,20 +378,14 @@
                         />
                       </template>
                       <template #actions-right-extra>
-                        <button
+                        <DictationControl
                           v-if="voice.preferences.dictationEnabled"
-                          type="button"
-                          class="input-action-btn dictation-action"
-                          :class="{ active: isDictatingHere }"
-                          :aria-pressed="isDictatingHere"
-                          :aria-label="dictationLabel"
-                          :title="dictationLabel"
-                          :disabled="isDictatingHere ? voice.dictationStopping : !canStartDictation"
-                          @click="toggleDictation"
-                        >
-                          <MicOff v-if="isDictatingHere" :size="16" aria-hidden="true" />
-                          <Mic v-else :size="16" aria-hidden="true" />
-                        </button>
+                          :phase="isDictatingHere ? voice.dictationPhase : 'idle'"
+                          :seconds="voice.dictationSeconds"
+                          :idle-label="voice.canRecognize ? '开始听写' : '当前浏览器不支持听写'"
+                          :disabled="!isDictatingHere && !canStartDictation"
+                          @toggle="toggleDictation"
+                        />
                         <button
                           v-if="canSubmitSteer"
                           type="button"
@@ -735,8 +729,6 @@ import {
   Bug,
   ChevronDown,
   CornerDownRight,
-  Mic,
-  MicOff,
   PanelRight,
   Gauge,
   Play,
@@ -782,6 +774,7 @@ import { useConfigStore } from '@/modules/settings'
 import { useInfoStore } from '@/modules/settings'
 import { useUserStore } from '@/modules/identity'
 import { useVoiceStore, voicePlaybackScope } from '@/modules/voice'
+import DictationControl from '@/modules/voice/ui/DictationControl.vue'
 import { storeToRefs } from 'pinia'
 import { getMessageRunId } from '@/modules/session/model/messageDebug'
 import { MessageProcessor } from '@/modules/session/model/messageProcessor'
@@ -1929,11 +1922,6 @@ const isDictatingHere = computed(() => voice.dictationOwner === voiceOwner)
 const canStartDictation = computed(
   () => canDictateHere.value && voice.canRecognize && !voice.dictationOwner
 )
-const dictationLabel = computed(() => {
-  if (!voice.canRecognize) return '当前浏览器不支持听写'
-  if (voice.dictationStopping && isDictatingHere.value) return '正在完成听写'
-  return isDictatingHere.value ? '结束听写' : '开始听写'
-})
 let voiceOpenedAt = performance.now()
 let voiceOpenedAtEpoch = Date.now()
 watch(

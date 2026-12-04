@@ -5,7 +5,7 @@ import DOMPurify from 'dompurify'
 import MarkdownIt from 'markdown-it'
 import {
   ArrowLeftRight, Check, CirclePause, Copy, History, Image, Languages,
-  LoaderCircle, Mic, NotebookPen, SlidersHorizontal, Square, Volume2, X
+  LoaderCircle, NotebookPen, SlidersHorizontal, Square, Volume2, X
 } from '@lucide/vue'
 
 import { resolveApiErrorMessage } from '@/apis/base'
@@ -20,6 +20,7 @@ import { uploadWorkspaceFiles } from '@/apis/workspace_api'
 import { useUserStore } from '@/modules/identity'
 import { loadModelMetadataCatalog, useConfigStore, useModelDirectory } from '@/modules/settings'
 import { useVoiceStore } from '@/modules/voice'
+import DictationControl from '@/modules/voice/ui/DictationControl.vue'
 import ActionDropdown from '@/shared/ui/ActionDropdown.vue'
 import { copyTextToClipboard } from '@/shared/lib/clipboard'
 import deepseekIcon from '../assets/cherry-studio/deepseek.svg'
@@ -178,6 +179,7 @@ watch(source, () => {
   sourceCopied.value = false
   resizeInput()
 }, { immediate: true })
+watch(recognitionActive, resizeInput)
 
 onBeforeUnmount(() => {
   mounted = false
@@ -801,19 +803,13 @@ async function saveNote() {
         @dragenter.prevent="dragging = true"
         @dragleave.self="dragging = false"
       >
-        <div class="pane-actions">
-          <button
-            type="button"
-            class="translation-icon"
-            :title="recognitionActive ? '结束听写' : '开始听写'"
-            :aria-label="recognitionActive ? '结束听写' : '开始听写'"
-            :aria-pressed="recognitionActive"
+        <div class="pane-actions" :class="{ 'has-dictation': recognitionActive }">
+          <DictationControl
+            :phase="recognitionActive ? voice.dictationPhase : 'idle'"
+            :seconds="voice.dictationSeconds"
             :disabled="Boolean(pending) || !voice.canRecognize || (Boolean(voice.dictationOwner) && !recognitionActive)"
-            @click="dictation"
-          >
-            <Square v-if="recognitionActive" :size="15" aria-hidden="true" />
-            <Mic v-else :size="16" aria-hidden="true" />
-          </button>
+            @toggle="dictation"
+          />
           <button type="button" class="translation-icon" title="复制原文" aria-label="复制原文" :disabled="!source" @click="copy(source, 'input')">
             <Check v-if="sourceCopied" :size="15" aria-hidden="true" /><Copy v-else :size="15" aria-hidden="true" />
           </button>
@@ -1115,6 +1111,18 @@ async function saveNote() {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.pane-actions.has-dictation {
+  position: relative;
+  inset: auto;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding: 8px 12px 0;
+}
+
+.pane-actions.has-dictation + .source-viewport textarea {
+  padding-right: 16px;
 }
 
 .source-viewport,

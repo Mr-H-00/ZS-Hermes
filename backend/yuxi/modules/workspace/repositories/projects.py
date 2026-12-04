@@ -41,6 +41,10 @@ class ProjectRepository:
             .with_for_update()
         )
 
+    async def lock_for_user(self, project_id: str, uid: str) -> Project | None:
+        """按用户锁定项目，归档管理可处理项目删除后保留的条目。"""
+        return await self.db.scalar(select(Project).where(Project.id == project_id, Project.uid == str(uid)).with_for_update())
+
     async def lock_active_selectable_for_user(self, project_id: str, uid: str) -> Project | None:
         """锁定当前用户可管理的 active selectable Project。"""
         return await self.db.scalar(
@@ -149,7 +153,7 @@ class ProjectRepository:
                 Session.project_id == project.id,
                 Session.status == "active",
             )
-            .values(status="archived", updated_at=deleted_at)
+            .values(status="archived", archived_at=deleted_at, updated_at=deleted_at)
         )
         project.status = "deleted"
         project.deleted_at = deleted_at

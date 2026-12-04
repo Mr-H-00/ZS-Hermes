@@ -7,6 +7,7 @@ from yuxi.api.routers.agents.mentions import mention_router
 from yuxi.api.routers.agents.references import reference_router
 from yuxi.api.routers.agents.session_links import router as session_links_router
 from yuxi.api.routers.agents.tracing import trace_router
+from yuxi.api.routers.archives import archives
 from yuxi.api.routers.background_jobs import background_jobs
 from yuxi.api.routers.dashboard import dashboard as dashboard_routes
 from yuxi.api.routers.extensions.mcp import mcp
@@ -50,6 +51,7 @@ router.include_router(reference_router)  # /api/agent/threads/* Web 回答来源
 router.include_router(trace_router)  # Web 管理员 Turn 观测跳转
 router.include_router(projects)  # /api/projects* 项目创建与选择
 router.include_router(scheduled_agents)  # /api/scheduled-tasks* 用户自建 Agent 定时任务
+router.include_router(archives)
 router.include_router(translation_router)
 router.include_router(paintings_router)
 

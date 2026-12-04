@@ -167,8 +167,8 @@ async def list_scheduled_jobs(*, user: User, db: AsyncSession) -> dict:
     repo = ScheduledAgentRepository(db)
     jobs = await repo.list_jobs(str(user.uid))
     runs_by_job: dict[str, list[dict]] = {job.id: [] for job in jobs}
-    for scheduled_run, input_item, run in await repo.list_recent_runs([job.id for job in jobs], str(user.uid), 3):
-        runs_by_job[scheduled_run.job_id].append(_execution_to_dict(scheduled_run, input_item, run))
+    for scheduled_run, input_item, run, visible in await repo.list_recent_runs([job.id for job in jobs], str(user.uid), 3):
+        runs_by_job[scheduled_run.job_id].append(_execution_to_dict(scheduled_run, input_item, run, visible))
     result = []
     for job in jobs:
         item = job.to_dict()
@@ -191,10 +191,10 @@ async def list_scheduled_job_history(*, job_id: str, user: User, db: AsyncSessio
     }
 
 
-def _execution_to_dict(scheduled_run, input_item, run) -> dict:
+def _execution_to_dict(scheduled_run, input_item, run, session_visible: bool = True) -> dict:
     """从 Input 与当前 Turn/Run 装配调度记录摘要。"""
     data = scheduled_run.to_dict()
-    data["session_available"] = input_item is not None
+    data["session_available"] = input_item is not None and session_visible
     if scheduled_run.status != "submitted" or input_item is None:
         return data
 
@@ -336,6 +336,37 @@ async def delete_scheduled_job(*, job_id: str, user: User, db: AsyncSession) -> 
     return True
 
 
+# 按用户 UID 归档定时任务，返回任务是否存在。
+async def archive_scheduled_job(*, job_id: str, uid: str, db: AsyncSession) -> bool:
+    """归档停止后续触发，保留任务的启停设置和运行历史。"""
+    repo = ScheduledAgentRepository(db)
+    job = await repo.get_job(job_id, uid, lock=True, include_archived=True)
+    if job is None:
+        return False
+    if job.archived_at is None:
+        job.archived_at = utc_now()
+        await repo.retire_automatic_dispatches(job)
+    await db.commit()
+    return True
+
+
+# 校验定时任务的归档版本后恢复或删除，事务由调用方提交。
+async def change_archived_schedule(*, job_id: str, uid: str, archived_at: datetime, db: AsyncSession, delete: bool) -> None:
+    """恢复后从当前时间起调度，删除沿用定时任务的历史保留语义。"""
+    repo = ScheduledAgentRepository(db)
+    job = await repo.get_job(job_id, uid, lock=True, include_archived=True)
+    if job is None or job.archived_at != archived_at:
+        raise ResourceNotFoundError("定时任务归档不存在或已变更")
+    if delete:
+        await repo.delete_job(job)
+        return
+    project = await ProjectRepository(db).get_for_user(job.project_id, uid)
+    if project is None or project.status != "active":
+        raise StateConflictError("原项目已删除，无法取消归档")
+    job.next_run_at = next_run_at(job.cron_expression, job.timezone, utc_now())
+    job.archived_at = None
+
+
 async def run_scheduled_job_now(
     *,
     job_id: str,
@@ -413,63 +444,64 @@ async def dispatch_scheduled_run(*, scheduled_run_id: str) -> dict | None:
     """用同一 Thread 接入用例提交定时任务的首批输入。"""
     try:
         async with pg_manager.get_async_session_context() as db:
-            scheduled_run = await db.scalar(select(ScheduledAgentRun).where(ScheduledAgentRun.id == scheduled_run_id).with_for_update())
+            scheduled_run = await db.get(ScheduledAgentRun, scheduled_run_id)
             if scheduled_run is None or scheduled_run.status != "dispatching":
                 return scheduled_run.to_dict() if scheduled_run else None
-            job = await db.get(ScheduledAgentJob, scheduled_run.job_id)
-            user = await db.scalar(select(User).where(User.uid == job.uid, User.is_deleted == 0).with_for_update()) if job else None
+            job_id = scheduled_run.job_id
+            owner = await db.get(ScheduledAgentJob, job_id)
+            if owner is None:
+                return None
+            uid = owner.uid
+            user = await db.scalar(select(User).where(User.uid == uid, User.is_deleted == 0).with_for_update())
+            # 与归档共用任务锁，持有至 create_thread 提交持久 Input。
+            job = await ScheduledAgentRepository(db).get_job(job_id, uid, lock=True, include_archived=True, include_deleted=True)
+            scheduled_run = await db.scalar(
+                select(ScheduledAgentRun)
+                .where(ScheduledAgentRun.id == scheduled_run_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if scheduled_run is None or scheduled_run.status != "dispatching":
+                return scheduled_run.to_dict() if scheduled_run else None
             if job is None or user is None:
                 scheduled_run.status = "cancelled"
                 scheduled_run.error_message = "任务已删除、停用或用户不存在"
                 await db.commit()
                 return scheduled_run.to_dict()
-            if scheduled_run.trigger == "scheduled" and (not job.enabled or job.deleted_at is not None):
+            if scheduled_run.trigger == "scheduled" and (not job.enabled or job.deleted_at is not None or job.archived_at is not None):
                 scheduled_run.status = "cancelled"
-                scheduled_run.error_message = "任务已停用或删除"
+                scheduled_run.error_message = "任务已停用、归档或删除"
                 await db.commit()
                 return scheduled_run.to_dict()
             await _validate_project(scheduled_run.project_id, user, db)
             await _validate_agent(scheduled_run.agent_slug, user, db)
-            intent = {
-                "uid": str(user.uid),
-                "agent_slug": scheduled_run.agent_slug,
-                "thread_id": scheduled_run.thread_id,
-                "idempotency_key": scheduled_run.id,
-                "project_id": scheduled_run.project_id,
-                "title": scheduled_run.session_title,
-                "prompt": scheduled_run.prompt,
-                "model_spec": scheduled_run.model_spec,
-                "tool_approval_mode": scheduled_run.tool_approval_mode,
-                "job_id": job.id,
-            }
-            await db.commit()
-
-        async with pg_manager.get_async_session_context() as input_db:
             accepted = await create_thread(
-                db=input_db,
-                scope=ActorScope(uid=intent["uid"], app_id=None),
-                agent_slug=intent["agent_slug"],
-                thread_id=intent["thread_id"],
-                idempotency_key=intent["idempotency_key"],
-                project_id=intent["project_id"],
-                title=intent["title"],
-                messages=[build_chat_input_message(intent["prompt"])],
-                model_spec=intent["model_spec"],
-                tool_approval_mode=intent["tool_approval_mode"],
+                db=db,
+                scope=ActorScope(uid=uid, app_id=None),
+                agent_slug=scheduled_run.agent_slug,
+                thread_id=scheduled_run.thread_id,
+                idempotency_key=scheduled_run.id,
+                project_id=scheduled_run.project_id,
+                title=scheduled_run.session_title,
+                messages=[build_chat_input_message(scheduled_run.prompt)],
+                model_spec=scheduled_run.model_spec,
+                tool_approval_mode=scheduled_run.tool_approval_mode,
                 source=SCHEDULED_AGENT_SOURCE,
                 channel="worker",
                 external_id=scheduled_run_id,
-                origin_metadata={"scheduled_job_id": intent["job_id"], "scheduled_run_id": scheduled_run_id},
+                origin_metadata={"scheduled_job_id": job_id, "scheduled_run_id": scheduled_run_id},
             )
 
         async with pg_manager.get_async_session_context() as result_db:
+            current_job = await ScheduledAgentRepository(result_db).get_job(
+                job_id, uid, lock=True, include_deleted=True, include_archived=True
+            )
             current = await result_db.scalar(select(ScheduledAgentRun).where(ScheduledAgentRun.id == scheduled_run_id).with_for_update())
             if current is None:
                 return None
             current.input_id = accepted["input_id"]
             current.status = "submitted"
             current.error_message = None
-            current_job = await result_db.get(ScheduledAgentJob, current.job_id)
             if current_job is not None:
                 current_job.updated_at = utc_now()
             await result_db.commit()
